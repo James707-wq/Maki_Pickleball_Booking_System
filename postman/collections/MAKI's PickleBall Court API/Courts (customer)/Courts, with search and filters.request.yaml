@@ -1,0 +1,24 @@
+$kind: http-request
+description: |-
+  Courts, with search and filters
+
+  **Access:** Customer sign-in
+  **Feature:** UF-109, UF-112, UF-113
+  **Code:** `backend/routes/courtRoutes.js:21`
+url: "{{base_url}}/api/courts"
+method: GET
+queryParams:
+  - key: q
+    value: ""
+    disabled: true
+  - key: status
+    value: available
+    disabled: true
+  - key: facility
+    value: ""
+    disabled: true
+auth:
+  type: bearer
+  credentials:
+    token: "{{customer_token}}"
+order: 1000

@@ -1,0 +1,14 @@
+$kind: http-request
+description: |-
+  Roles and the features each one may use
+
+  **Access:** Staff sign-in (permission: `roles`)
+
+  **Code:** `backend/routes/adminRoutes.js:301`
+url: "{{base_url}}/api/admin/roles"
+method: GET
+auth:
+  type: bearer
+  credentials:
+    token: "{{admin_token}}"
+order: 8000

@@ -4,7 +4,7 @@
  *   2. a 6-digit one-time code sent to the admin's email.
  * After the change every admin gets a security alert (dashboard, plus email when it is set up).
  *
- * Codes and alerts go out whenever email is set up in backend/.env, even if the Email integration is
+ * Codes and alerts go out whenever email is set up (in backend/.env or admin -> Integrations), even if the Email integration is
  * switched off, so turning "Email" off can never lock the admins out.
  * With no email set up, the code is printed in the server console instead, except with
  * NODE_ENV=production, where changes are refused until email is set up.
@@ -136,6 +136,7 @@ async function setPin(req, password, pin) {
   // codes asked for with the old PIN stop working
   await SecurityCode.updateMany({ user: req.user._id, usedAt: null, expiresAt: { $gt: now } }, { $set: { expiresAt: now } });
 
+  await require('./integrations').status();
   if (configured.email()) {
     const { email, firstName } = req.user;
     const ip = ipOf(req);
@@ -170,7 +171,8 @@ function destinations(user) {
 }
 
 /** What the admin console needs before it asks for the PIN. Never includes secrets. */
-function summary(user) {
+async function summary(user) {
+  await require('./integrations').status();
   const to = destinations(user);
   return {
     pinSet: Boolean(user.securityPinSetAt),
@@ -186,6 +188,7 @@ function summary(user) {
  * A console entry has failed: true when email is set up but could not send just now.
  */
 async function deliverCode(user, code, what) {
+  await require('./integrations').status();
   const sent = [];
   let failed = false;
   if (configured.email() && user.email) {
@@ -205,7 +208,7 @@ async function deliverCode(user, code, what) {
     console.log(`\n[security code] ${code}  for ${user.email}: ${what} (expires in ${CODE_MINUTES} minutes)\n`
       + (failed
         ? '  Shown here because the email could not be sent just now (see the error above).\n'
-        : '  Shown here because email is not set up. Set up email in backend/.env; with NODE_ENV=production codes are never printed.\n'));
+        : '  Shown here because email is not set up. Set up email in backend/.env before production; codes are never printed there.\n'));
     sent.push({ channel: 'console', label: failed ? 'the server console (email failed)' : 'the server console', failed });
   }
   return sent;
@@ -213,7 +216,7 @@ async function deliverCode(user, code, what) {
 
 const noChannelMessage = () => (configured.email()
   ? 'The code could not be sent. Try again in a minute.'
-  : 'Codes are sent by email, but email is not set up. Add RESEND_API_KEY (or EMAIL_HOST, EMAIL_PORT, EMAIL_USER and EMAIL_PASS) to backend/.env and restart the server.');
+  : 'Codes are sent by email, but email is not set up. Configure Email in backend/.env and restart the server before production.');
 
 /**
  * Saves a change that waits for a code and sends the code. Call only after the PIN was right.
@@ -314,6 +317,7 @@ function alertAdmins(req, changeSummary, { title = 'Integrations changed', did =
   const emailOn = configured.email();
   setImmediate(async () => {
     try {
+      await require('./integrations').status();
       const roles = Object.keys(PERMISSIONS).filter((r) => PERMISSIONS[r].includes('settings'));
       const admins = await User.find({ role: { $in: roles }, isActive: { $ne: false } }).select('firstName email');
       await Notification.insertMany(admins.map((a) => ({

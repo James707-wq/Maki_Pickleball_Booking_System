@@ -1,0 +1,14 @@
+$kind: http-request
+description: |-
+  Booking analytics over a period
+
+  **Access:** Staff sign-in (permission: `analytics`)
+  **Feature:** AF-132
+  **Code:** `backend/routes/adminOpsRoutes.js:579`
+url: "{{base_url}}/api/admin/analytics/bookings"
+method: GET
+auth:
+  type: bearer
+  credentials:
+    token: "{{admin_token}}"
+order: 29000

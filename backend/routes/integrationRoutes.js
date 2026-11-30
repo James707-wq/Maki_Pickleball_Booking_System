@@ -4,24 +4,52 @@
  */
 const crypto = require('crypto');
 const express = require('express');
+const rateLimit = require('express-rate-limit');
 const mongoose = require('mongoose');
 const Booking = require('../models/Booking');
 const Settings = require('../models/Settings');
 const { authorize } = require('../middleware/auth');
 const handleError = require('../utils/handleError');
 const U = require('../utils/bookingUtils');
-const { status, isActive, NAMES, LABELS, forgetSwitches, planReset } = require('../utils/integrations');
+const {
+  status, isActive, NAMES, LABELS, CREDENTIAL_KEYS, credentialValues, credentialStatus,
+  forgetSwitches, planReset,
+} = require('../utils/integrations');
 const { syncBookingToCalendar } = require('../utils/integrations/google');
 const { getForecast, forecastLocation } = require('../utils/integrations/weather');
 const webhook = require('../utils/integrations/webhook');
-const { seal } = require('../utils/secretBox');
+const { seal, open } = require('../utils/secretBox');
 const twoStep = require('../utils/twoStep');
+const credentialChecks = require('../utils/credentialChecks');
 
 const router = express.Router();
 const bad = (res, message, code = 400) => res.status(code).json({ success: false, message });
 const fail = (res, err) => (err.status ? bad(res, err.message, err.status) : handleError(res, err));
 
 router.param('bookingId', (req, res, next, id) => (mongoose.isValidObjectId(id) ? next() : bad(res, 'Not found', 404)));
+
+const credentialCheckLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 5,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  requestPropertyName: 'credentialCheckLimit',
+  keyGenerator: (req) => String(req.user._id),
+  skip: (req) => Boolean(req.body && req.body.clear === true),
+  handler: (req, res) => {
+    const info = req.credentialCheckLimit || {};
+    const reset = info.resetTime ? new Date(info.resetTime).getTime() : Date.now() + 15 * 60 * 1000;
+    const retryAfter = Math.max(1, Math.ceil((reset - Date.now()) / 1000));
+    res.set('Retry-After', String(retryAfter));
+    res.status(429).json({
+      success: false,
+      code: 'RATE_LIMITED',
+      limit: 'credential-check',
+      retryAfter,
+      message: 'Too many provider credential checks. Try again later.',
+    });
+  },
+});
 
 /** Which integrations are switched on (no secrets), plus what the two-step check needs. */
 router.get('/integrations', authorize('settings'), async (req, res) => {
@@ -30,8 +58,11 @@ router.get('/integrations', authorize('settings'), async (req, res) => {
     res.json({
       success: true,
       integrations: await status(),
+      credentials: await credentialStatus(),
+      googleCallbackUrl: require('../utils/integrations').googleCallbackUrl(),
+      googleCallsPerMinute: (await require('../utils/integrations').googleOAuthConfig('staff')).callsPerMinute,
       facility: { lat: s.facilityLat, lng: s.facilityLng, address: s.facilityAddress },
-      security: twoStep.summary(req.user),
+      security: await twoStep.summary(req.user),
       webhookFailed: await webhook.failedSince(new Date(Date.now() - 24 * 3600e3)), // custom API events that gave up today
       env: require('../utils/envCheck').view(), // backend/.env: values that can't work, edits waiting for a restart (names only)
     });
@@ -103,10 +134,166 @@ router.put('/integrations', authorize('settings'), async (req, res) => {
     // only the switches in this change are written, so two admins changing different ones can't undo each other
     await Settings.updateOne({ key: 'main' }, { $set: Object.fromEntries(Object.entries(changes).map(([n, on]) => [`integrationSwitches.${n}`, on])) });
     forgetSwitches();
+    await status(); // reload saved credentials now, so alertAdmins sees the email setup that is in use
 
     res.locals.auditDetail = `${doneText(changes)} (confirmed with PIN and one-time code)`;
     const alertEmailed = twoStep.alertAdmins(req, doneText(changes));
     res.json({ success: true, changed: changes, alertEmailed, integrations: await status() });
+  } catch (err) { handleError(res, err); }
+});
+
+/* -------- Provider credentials: encrypted overrides for backend/.env -------- */
+
+function credentialChange(body) {
+  const b = body || {};
+  const service = String(b.service || '');
+  if (!CREDENTIAL_KEYS[service]) return { error: 'Choose a supported integration' };
+  if (b.clear === true) {
+    if ((b.values && Object.keys(b.values).length) || (b.clearFields && b.clearFields.length)) {
+      return { error: 'Clear saved credentials or enter new ones, not both' };
+    }
+    return { service, clear: true, values: {} };
+  }
+  const rawValues = b.values == null ? {} : b.values;
+  if (typeof rawValues !== 'object' || Array.isArray(rawValues)) return { error: 'Enter valid credentials' };
+  const allowed = CREDENTIAL_KEYS[service];
+  const entries = Object.entries(rawValues);
+  if (b.clearFields !== undefined && !Array.isArray(b.clearFields)) return { error: 'Choose valid fields to ignore from backend/.env' };
+  const clearFields = b.clearFields || [];
+  if (entries.some(([key, value]) => !allowed.includes(key) || typeof value !== 'string')
+      || clearFields.some((key) => !allowed.includes(key) || entries.some(([entryKey]) => entryKey === key))) {
+    return { error: 'One or more credential fields are not valid for this integration' };
+  }
+  const values = {};
+  for (const [key, raw] of entries) {
+    const value = raw.trim();
+    if (!value) continue;
+    if (value.length > 10000) return { error: `${key} is too long` };
+    values[key] = value;
+  }
+  for (const key of clearFields) values[key] = '';
+  if (!Object.keys(values).length) return { error: 'Enter a credential or choose a backend/.env value to ignore' };
+  return { service, values };
+}
+
+const sealCredential = (value) => seal(`credential:v1:${JSON.stringify({ value })}`);
+function openCredential(sealed) {
+  const text = open(sealed);
+  if (!text.startsWith('credential:v1:')) return null;
+  try {
+    const parsed = JSON.parse(text.slice('credential:v1:'.length));
+    return parsed && typeof parsed.value === 'string' ? parsed.value : null;
+  } catch (err) {
+    return null;
+  }
+}
+
+async function validateCredentialValues(service, values) {
+  return (await credentialConfiguration(service, values)).problems;
+}
+
+async function credentialConfiguration(service, values) {
+  const envCheck = require('../utils/envCheck');
+  const effective = await credentialValues(service);
+  const combined = { ...envCheck.valuesFrom(process.env), ...effective, ...values };
+  return {
+    values: combined,
+    problems: envCheck.findProblems(combined).filter((problem) => problem.service === service),
+  };
+}
+
+const credentialWhat = (service, fields, clear) => clear
+  ? `Clear the admin-saved ${LABELS[service]} credentials and use backend/.env values`
+  : `Set ${LABELS[service]} credentials in Integrations (${fields.join(', ')})`;
+
+router.post('/integrations/credentials/verify', authorize('settings'), credentialCheckLimiter, async (req, res) => {
+  try {
+    const change = credentialChange(req.body);
+    if (change.error) return bad(res, change.error);
+    let providerCheck = null;
+    let providerValues = null;
+    if (change.clear) {
+      const current = await credentialStatus();
+      if (!current[change.service].some((field) => field.source === 'admin' || field.source === 'unreadable')) {
+        return bad(res, 'There are no admin-saved credentials to clear', 409);
+      }
+    }
+    if (!change.clear) {
+      const configuration = await credentialConfiguration(change.service, change.values);
+      const problems = configuration.problems;
+      if (problems.length) return res.status(400).json({ success: false, message: problems.map((p) => p.message).join('. '), problems });
+      providerValues = configuration.values;
+    }
+    const what = credentialWhat(change.service, Object.keys(change.values), change.clear);
+    const pin = await twoStep.checkPin(req, req.body.pin);
+    if (!pin.ok) return twoStep.reply(res, pin);
+    if (!change.clear) {
+      providerCheck = await credentialChecks.checkProviderCredentials(change.service, providerValues);
+      if (!providerCheck.ok) {
+        return res.status(providerCheck.status || 400).json({ success: false, message: providerCheck.message });
+      }
+    }
+
+    // The pending one-time-code challenge stores ciphertext, never plaintext credentials.
+    const sealedValues = Object.fromEntries(Object.entries(change.values).map(([key, value]) => [key, sealCredential(value)]));
+    const r = await twoStep.startChallenge(req, 'integration-credentials', {
+      credentials: { service: change.service, clear: Boolean(change.clear), values: sealedValues },
+    }, what);
+    if (!r.ok) return twoStep.reply(res, r);
+    res.locals.auditDetail = `${what}; code sent to ${r.sentTo.map((s) => s.label).join(', ')}`;
+    res.json({ success: true, what, ...(providerCheck ? { credentialCheck: providerCheck } : {}), ...twoStep.challengeView(r.challenge, r.sentTo) });
+  } catch (err) { handleError(res, err); }
+});
+
+router.post('/integrations/credentials/verify/resend', authorize('settings'), async (req, res) => {
+  try {
+    const r = await twoStep.resendChallenge(req, 'integration-credentials', req.body.challengeId);
+    if (!r.ok) return twoStep.reply(res, r);
+    res.json({ success: true, ...twoStep.challengeView(r.challenge, r.sentTo) });
+  } catch (err) { handleError(res, err); }
+});
+
+router.put('/integrations/credentials', authorize('settings'), async (req, res) => {
+  try {
+    if (!req.body.challengeId) return bad(res, 'Changing integration credentials needs your security PIN and a one-time code. Reload and try again.', 428);
+    const r = await twoStep.useChallenge(req, 'integration-credentials', req.body.challengeId, req.body.otp);
+    if (!r.ok) return twoStep.reply(res, r);
+    const saved = r.challenge.payload && r.challenge.payload.credentials;
+    if (!saved || !CREDENTIAL_KEYS[saved.service] || typeof saved.clear !== 'boolean') return bad(res, 'The saved credential change is invalid', 409);
+
+    const set = {};
+    const unset = {};
+    if (saved.clear) {
+      unset[`integrationCredentials.${saved.service}`] = 1;
+    } else {
+      if (!saved.values || typeof saved.values !== 'object' || Array.isArray(saved.values)) return bad(res, 'The saved credential change is invalid', 409);
+      const plain = {};
+      for (const [key, sealed] of Object.entries(saved.values)) {
+        if (!CREDENTIAL_KEYS[saved.service].includes(key) || typeof sealed !== 'string') return bad(res, 'The saved credential change is invalid', 409);
+        const value = openCredential(sealed);
+        if (value === null) return bad(res, 'A saved credential could not be opened. Start the change again.', 409);
+        plain[key] = value;
+      }
+      if (!Object.keys(plain).length) return bad(res, 'The saved credential change is empty', 409);
+      const problems = await validateCredentialValues(saved.service, plain);
+      if (problems.length) return bad(res, 'The integration settings changed while the code was pending. Start the credential change again.', 409);
+      for (const [key, value] of Object.entries(plain)) set[`integrationCredentials.${saved.service}.${key}`] = sealCredential(value);
+    }
+
+    await Settings.get();
+    await Settings.updateOne({ key: 'main' }, {
+      ...(Object.keys(set).length ? { $set: set } : {}),
+      ...(Object.keys(unset).length ? { $unset: unset } : {}),
+    });
+    forgetSwitches();
+    await status(); // reload saved credentials now, so alertAdmins sees the email setup that is in use
+    if (saved.service === 'googleCalendar') require('../utils/integrations/google').forgetClients();
+    if (saved.service === 'email') require('../utils/sendEmail').forgetTransport();
+
+    const what = r.challenge.what || `Changed ${LABELS[saved.service]} credentials`;
+    res.locals.auditDetail = `${what} (confirmed with PIN and one-time code)`;
+    const alertEmailed = twoStep.alertAdmins(req, what);
+    res.json({ success: true, credentials: await credentialStatus(), alertEmailed, integrations: await status() });
   } catch (err) { handleError(res, err); }
 });
 
@@ -124,13 +311,8 @@ router.get('/integrations/weather', async (req, res) => {
   } catch (err) { fail(res, err); }
 });
 
-/**
- * Address search for pinning the facility (OpenStreetMap Nominatim: free, no key; light use only).
- * GET /api/admin/integrations/geocode?q=Rizal+Park+Manila   or   ?lat=..&lng=.. for the address of a point.
- */
 const NOMINATIM = 'https://nominatim.openstreetmap.org';
 const nominatimHeaders = () => ({
-  // Nominatim's usage policy asks for an identifying User-Agent
   'User-Agent': `MAKIs-PickleBall-Court-Admin/1.0 (${process.env.CLIENT_URL || 'localhost'})`,
   'Accept-Language': 'en',
 });
@@ -154,7 +336,6 @@ router.get('/integrations/geocode', authorize('settings'), async (req, res) => {
   }
 });
 
-/** Push every upcoming confirmed booking to Google Calendar (and clean up cancelled ones). */
 router.post('/integrations/calendar/sync', authorize('settings'), async (req, res) => {
   try {
     if (!(await isActive('googleCalendar'))) return bad(res, 'Google Calendar is not set up or is turned off');
@@ -172,14 +353,10 @@ router.post('/integrations/calendar/sync', authorize('settings'), async (req, re
   } catch (err) { fail(res, err); }
 });
 
-/* -------- Custom API (webhook): the facility's own system gets signed booking events -------- */
-
-/** The custom API's settings as they are before it is set up (used by Remove and by Reset to defaults). */
 const WEBHOOK_CLEARED = {
   'webhook.url': '', 'webhook.secret': '', 'webhook.secretHint': '', 'webhook.secretSetAt': null, 'webhook.events': [], 'webhook.includeContact': false,
 };
 
-/** Saved settings, the events that can be chosen and the latest deliveries (never the secret). */
 router.get('/integrations/webhook', authorize('settings'), async (req, res) => {
   try {
     res.json({
@@ -188,12 +365,11 @@ router.get('/integrations/webhook', authorize('settings'), async (req, res) => {
       events: Object.entries(webhook.EVENTS).map(([type, label]) => ({ type, label })),
       retryMinutes: webhook.RETRY_MINUTES,
       deliveries: await webhook.recentDeliveries(20),
-      security: twoStep.summary(req.user),
+      security: await twoStep.summary(req.user),
     });
   } catch (err) { handleError(res, err); }
 });
 
-/** The change an admin asked for, checked: { change, what } or { error, code }. A secret is only kept sealed. */
 async function webhookChange(body) {
   const b = body || {};
   const now = await webhook.adminView();
@@ -281,6 +457,7 @@ router.put('/integrations/webhook', authorize('settings'), async (req, res) => {
     await Settings.get(); // creates the settings document the first time
     await Settings.updateOne({ key: 'main' }, { $set: set });
     forgetSwitches();
+    await status(); // reload saved credentials now, so alertAdmins sees the email setup that is in use
 
     const what = r.challenge.what || 'Changed the custom API (webhook)';
     const secretNote = secret ? '; a new signing secret was made' : c.secretMode === 'custom' ? '; their own signing secret was saved' : '';
@@ -339,7 +516,7 @@ const resetEmpty = (plan) => !Object.keys(plan.switches).length && !plan.removeW
 router.get('/integrations/reset', authorize('settings'), async (req, res) => {
   try {
     const plan = await resetPlan(false);
-    res.json({ success: true, switches: plan.switches, webhookSet: plan.webhookSet, security: twoStep.summary(req.user) });
+    res.json({ success: true, switches: plan.switches, webhookSet: plan.webhookSet, security: await twoStep.summary(req.user) });
   } catch (err) { handleError(res, err); }
 });
 
@@ -387,6 +564,7 @@ router.put('/integrations/reset', authorize('settings'), async (req, res) => {
     await Settings.get(); // creates the settings document the first time
     await Settings.updateOne({ key: 'main' }, { $set: set });
     forgetSwitches();
+    await status(); // reload saved credentials now, so alertAdmins sees the email setup that is in use
 
     const what = r.challenge.what || 'Reset integrations to defaults';
     res.locals.auditDetail = `${what} (confirmed with PIN and one-time code)`;

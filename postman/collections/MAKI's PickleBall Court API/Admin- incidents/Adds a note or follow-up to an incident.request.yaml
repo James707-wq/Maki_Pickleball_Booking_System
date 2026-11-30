@@ -1,0 +1,24 @@
+$kind: http-request
+description: |-
+  Adds a note or follow-up to an incident
+
+  **Access:** Staff sign-in (permission: `dashboard`)
+
+  **Code:** `backend/routes/incidentRoutes.js:107`
+url: "{{base_url}}/api/admin/incidents/:id/note"
+method: POST
+headers:
+  Content-Type: application/json
+pathVariables:
+  id: "{{incident_id}}"
+body:
+  type: json
+  content: |-
+    {
+      "message": "Example message"
+    }
+auth:
+  type: bearer
+  credentials:
+    token: "{{admin_token}}"
+order: 3000

@@ -1,0 +1,24 @@
+$kind: http-request
+description: |-
+  Changes a court's price (existing bookings keep their fee)
+
+  **Access:** Staff sign-in (permission: `courts.pricing`)
+  **Feature:** AF-111
+  **Code:** `backend/routes/adminRoutes.js:471`
+url: "{{base_url}}/api/admin/courts/:id/price"
+method: PATCH
+headers:
+  Content-Type: application/json
+pathVariables:
+  id: "{{court_id}}"
+body:
+  type: json
+  content: |-
+    {
+      "pricePerHour": 400
+    }
+auth:
+  type: bearer
+  credentials:
+    token: "{{admin_token}}"
+order: 13000

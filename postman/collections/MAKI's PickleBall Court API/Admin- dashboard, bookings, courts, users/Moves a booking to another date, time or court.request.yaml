@@ -1,0 +1,27 @@
+$kind: http-request
+description: |-
+  Moves a booking to another date, time or court
+
+  **Access:** Staff sign-in (permission: `bookings`)
+  **Feature:** AF-118
+  **Code:** `backend/routes/adminRoutes.js:1003`
+url: "{{base_url}}/api/admin/bookings/:id/reschedule"
+method: PATCH
+headers:
+  Content-Type: application/json
+pathVariables:
+  id: "{{booking_id}}"
+body:
+  type: json
+  content: |-
+    {
+      "keepFee": "",
+      "courtId": "{{court_id}}",
+      "date": "{{date}}",
+      "startTime": "09:00"
+    }
+auth:
+  type: bearer
+  credentials:
+    token: "{{admin_token}}"
+order: 27000

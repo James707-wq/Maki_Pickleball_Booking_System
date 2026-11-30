@@ -1,5 +1,13 @@
 const mongoose = require('mongoose');
 const { timestampConcurrency } = require('../utils/concurrency');
+const { DEFAULT_RETENTION_DAYS, RETENTION_OPTIONS } = require('../config/apiTelemetry');
+
+const ApiTelemetrySchema = new mongoose.Schema(
+  {
+    retentionDays: { type: Number, enum: RETENTION_OPTIONS, default: DEFAULT_RETENTION_DAYS },
+  },
+  { _id: false }
+);
 
 /**
  * Facility-wide settings (single document) - AF-112 Operating Hours, AF-136 booking rules and payment settings,
@@ -33,6 +41,7 @@ const SettingsSchema = new mongoose.Schema(
       auto: { type: Boolean, default: true },
       keep: { type: Number, default: 7, min: 1, max: 60 },
     },
+    apiTelemetry: { type: ApiTelemetrySchema, default: () => ({}) },
     // admin on/off switches for the integrations (a service also needs its keys in backend/.env)
     integrationSwitches: {
       googleSignIn: { type: Boolean, default: true },
@@ -43,6 +52,35 @@ const SettingsSchema = new mongoose.Schema(
       email: { type: Boolean, default: true },
       qrCheckin: { type: Boolean, default: true },
       webhook: { type: Boolean, default: true },
+    },
+    // Provider-specific overrides: every value is sealed with utils/secretBox.js; backend/.env remains the fallback.
+    integrationCredentials: {
+      googleSignIn: {
+        GOOGLE_CLIENT_ID: { type: String, default: '' },
+        GOOGLE_CLIENT_SECRET: { type: String, default: '' },
+        CUSTOM_GOOGLE_CLIENT_ID: { type: String, default: '' },
+        CUSTOM_GOOGLE_CLIENT_SECRET: { type: String, default: '' },
+        GOOGLE_CALLBACK_URL: { type: String, default: '' },
+        GOOGLE_AUTH_CALLS_PER_MINUTE: { type: String, default: '' },
+      },
+      googleCalendar: {
+        GOOGLE_CALENDAR_ID: { type: String, default: '' },
+        GOOGLE_SERVICE_ACCOUNT_EMAIL: { type: String, default: '' },
+        GOOGLE_PRIVATE_KEY: { type: String, default: '' },
+      },
+      turnstile: {
+        TURNSTILE_SITE_KEY: { type: String, default: '' },
+        TURNSTILE_SECRET_KEY: { type: String, default: '' },
+      },
+      email: {
+        RESEND_API_KEY: { type: String, default: '' },
+        RESEND_API_URL: { type: String, default: '' },
+        EMAIL_FROM: { type: String, default: '' },
+        EMAIL_HOST: { type: String, default: '' },
+        EMAIL_PORT: { type: String, default: '' },
+        EMAIL_USER: { type: String, default: '' },
+        EMAIL_PASS: { type: String, default: '' },
+      },
     },
     // Custom API (webhook): booking events are POSTed, signed, to the facility's own system
     // (utils/integrations/webhook.js). Set under admin -> Integrations, not in backend/.env.

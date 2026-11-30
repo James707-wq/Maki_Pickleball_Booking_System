@@ -1,0 +1,14 @@
+$kind: http-request
+description: |-
+  Sends a test event to the custom API (webhook)
+
+  **Access:** Staff sign-in (permission: `settings`)
+
+  **Code:** `backend/routes/integrationRoutes.js:472`
+url: "{{base_url}}/api/admin/integrations/webhook/test"
+method: POST
+auth:
+  type: bearer
+  credentials:
+    token: "{{admin_token}}"
+order: 15000

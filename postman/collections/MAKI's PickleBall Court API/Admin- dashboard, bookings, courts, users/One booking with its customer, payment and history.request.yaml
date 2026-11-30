@@ -1,0 +1,16 @@
+$kind: http-request
+description: |-
+  One booking with its customer, payment and history
+
+  **Access:** Staff sign-in (permission: `bookings`)
+
+  **Code:** `backend/routes/adminRoutes.js:785`
+url: "{{base_url}}/api/admin/bookings/:id"
+method: GET
+pathVariables:
+  id: "{{booking_id}}"
+auth:
+  type: bearer
+  credentials:
+    token: "{{admin_token}}"
+order: 21000

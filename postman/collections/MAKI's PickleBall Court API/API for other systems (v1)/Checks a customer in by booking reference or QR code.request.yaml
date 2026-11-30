@@ -1,0 +1,22 @@
+$kind: http-request
+description: |-
+  Checks a customer in by booking reference or QR code (same rules as the front desk)
+
+  **Access:** API token (scope: `checkins:write`)
+
+  **Code:** `backend/routes/apiV1Routes.js:116`
+url: "{{base_url}}/api/v1/check-ins"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "code": "MKI-XXXXXX-XXXX"
+    }
+auth:
+  type: bearer
+  credentials:
+    token: "{{vault:pickleball-api-token}}"
+order: 6000

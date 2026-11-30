@@ -1,0 +1,18 @@
+$kind: http-request
+description: |-
+  Staff notice board: published announcements and staff instructions
+
+  **Access:** Staff sign-in (permission: `announcements.view or announcements`)
+  **Feature:** SF-128
+  **Code:** `backend/routes/staffDeskRoutes.js:33`
+url: "{{base_url}}/api/admin/board"
+method: GET
+queryParams:
+  - key: for
+    value: ""
+    disabled: true
+auth:
+  type: bearer
+  credentials:
+    token: "{{admin_token}}"
+order: 1000

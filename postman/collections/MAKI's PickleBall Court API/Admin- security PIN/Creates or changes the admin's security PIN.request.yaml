@@ -1,0 +1,23 @@
+$kind: http-request
+description: |-
+  Creates or changes the admin's security PIN (password required)
+
+  **Access:** Staff sign-in (permission: `settings`)
+
+  **Code:** `backend/routes/securityRoutes.js:13`
+url: "{{base_url}}/api/admin/security/pin"
+method: PUT
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "password": "ChangeMe123!",
+      "pin": "{{pin}}"
+    }
+auth:
+  type: bearer
+  credentials:
+    token: "{{admin_token}}"
+order: 1000

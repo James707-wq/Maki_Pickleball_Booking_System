@@ -1,0 +1,28 @@
+$kind: http-request
+description: |-
+  Starts Google sign-in: sends the browser to Google (customer or staff, sign in or verify)
+
+  **Access:** Public
+
+  **Code:** `backend/routes/authRoutes.js:140`
+url: "{{base_url}}/api/auth/google/start"
+method: GET
+queryParams:
+  - key: portal
+    value: customer
+    disabled: true
+  - key: purpose
+    value: ""
+    disabled: true
+  - key: state
+    value: ""
+    disabled: true
+  - key: mode
+    value: ""
+    disabled: true
+  - key: return
+    value: ""
+    disabled: true
+auth:
+  type: noauth
+order: 1000

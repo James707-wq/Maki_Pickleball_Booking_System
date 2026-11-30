@@ -1,0 +1,18 @@
+$kind: http-request
+description: |-
+  API request analytics: totals, success rate, daily counts, endpoints
+
+  **Access:** Staff sign-in (permission: `settings`)
+
+  **Code:** `backend/routes/apiTokenAdminRoutes.js:317`
+url: "{{base_url}}/api/admin/api-requests/analytics"
+method: GET
+queryParams:
+  - key: days
+    value: ""
+    disabled: true
+auth:
+  type: bearer
+  credentials:
+    token: "{{admin_token}}"
+order: 12000

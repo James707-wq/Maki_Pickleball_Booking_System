@@ -1,0 +1,24 @@
+$kind: http-request
+description: |-
+  Customer replies to their support issue
+
+  **Access:** Customer sign-in
+
+  **Code:** `backend/routes/engageRoutes.js:159`
+url: "{{base_url}}/api/issues/:id/reply"
+method: POST
+headers:
+  Content-Type: application/json
+pathVariables:
+  id: "{{issue_id}}"
+body:
+  type: json
+  content: |-
+    {
+      "message": "Example message"
+    }
+auth:
+  type: bearer
+  credentials:
+    token: "{{customer_token}}"
+order: 12000

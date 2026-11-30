@@ -1,0 +1,16 @@
+$kind: http-request
+description: |-
+  Weather forecast for one day, for customers choosing a date
+
+  **Access:** Public
+
+  **Code:** `backend/routes/publicIntegrationRoutes.js:46`
+url: "{{base_url}}/api/weather"
+method: GET
+queryParams:
+  - key: date
+    value: "{{date}}"
+    disabled: true
+auth:
+  type: noauth
+order: 3000

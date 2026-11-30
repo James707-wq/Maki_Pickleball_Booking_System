@@ -1,0 +1,16 @@
+$kind: http-request
+description: |-
+  Sends a failed booking event to the custom API again
+
+  **Access:** Staff sign-in (permission: `settings`)
+
+  **Code:** `backend/routes/integrationRoutes.js:486`
+url: "{{base_url}}/api/admin/integrations/webhook/deliveries/:deliveryId/retry"
+method: POST
+pathVariables:
+  deliveryId: "{{deliveryId}}"
+auth:
+  type: bearer
+  credentials:
+    token: "{{admin_token}}"
+order: 16000

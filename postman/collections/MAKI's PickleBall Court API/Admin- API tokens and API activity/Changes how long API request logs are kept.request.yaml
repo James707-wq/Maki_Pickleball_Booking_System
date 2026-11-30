@@ -1,0 +1,22 @@
+$kind: http-request
+description: |-
+  Changes how long API request logs are kept (7, 15 or 30 days)
+
+  **Access:** Staff sign-in (permission: `settings`)
+
+  **Code:** `backend/routes/apiTokenAdminRoutes.js:288`
+url: "{{base_url}}/api/admin/api-requests/settings"
+method: PUT
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "retentionDays": ""
+    }
+auth:
+  type: bearer
+  credentials:
+    token: "{{admin_token}}"
+order: 11000

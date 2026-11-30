@@ -17,19 +17,132 @@
       configPromise = fetch(API + '/integrations/config')
         .then((r) => r.json())
         .catch(() => ({}))
-        .then((c) => ({ googleClientId: '', customerGoogleClientId: '', turnstileSiteKey: '', features: {}, ...c }));
+        .then((c) => ({ googleClientId: '', customerGoogleClientId: '', googleSignIn: {}, turnstileSiteKey: '', features: {}, ...c }));
     }
     return configPromise;
   }
 
-  /**
-   * Renders the customers' "Continue with Google" button into `box` (which also holds the "or" divider).
-   * It uses the customers' Google client: CUSTOM_GOOGLE_CLIENT_ID on the server, or GOOGLE_CLIENT_ID when that isn't set.
-   * onCredential(credential) is called after the person picks their Google account.
+  function newState() {
+    if (!window.crypto || !window.crypto.getRandomValues) throw new Error('Secure Google sign-in is unavailable in this browser.');
+    const bytes = new Uint8Array(32);
+    window.crypto.getRandomValues(bytes);
+    let binary = '';
+    bytes.forEach((b) => { binary += String.fromCharCode(b); });
+    return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  }
+
+  /*
+   * Google sign-in: the whole page goes to Google and comes straight back, signed in.
+   * (It used to open a popup, but Google's sign-in pages cut a popup off from the page that opened it
+   * (Cross-Origin-Opener-Policy), so the result usually never arrived and the sign-in seemed to do nothing.)
+   * This tab saves a random state, goes to Google, and comes back to the same address with the result in its
+   * #fragment, which no server sees. A result counts only when its state is the one this tab saved.
    */
-  async function mountGoogle(box, slot, { text = 'continue_with', onCredential }) {
+  const GOOGLE_RESULT_RE = /^#google-auth=([A-Za-z0-9_-]+)$/;
+  const GOOGLE_PENDING = 'googleAuthPending';
+
+  /** Leaves for Google. purpose 'verify' (admin -> Integrations) only checks the setup and signs nobody in. */
+  async function googleSignIn({ portal, purpose = 'signin' }) {
+    if (!['http:', 'https:'].includes(window.location.protocol)) {
+      throw new Error('Open the app from its http:// or https:// address to sign in with Google.');
+    }
     const cfg = await config();
-    const clientId = cfg.customerGoogleClientId || cfg.googleClientId; // an older server only sends googleClientId
+    // Start on the server Google comes back to (GOOGLE_CALLBACK_URL): the sign-in's state cookie must be there,
+    // also when this page was opened from another address (e.g. a tunnel link while the callback is localhost).
+    let startApi = API;
+    try { if (cfg.googleCallbackUrl) startApi = `${new URL(cfg.googleCallbackUrl).origin}/api`; } catch (e) { /* keep API */ }
+    const state = newState();
+    try {
+      // the #route (e.g. #/integrations) comes back too, after the result has been read
+      sessionStorage.setItem(GOOGLE_PENDING, JSON.stringify({ state, portal, purpose, hash: window.location.hash }));
+    } catch (e) {
+      throw new Error('Allow this site to save data (cookies and site data) to sign in with Google.');
+    }
+    const params = new URLSearchParams({
+      portal, state, mode: 'redirect',
+      return: window.location.origin + window.location.pathname + window.location.search,
+    });
+    if (purpose !== 'signin') params.set('purpose', purpose);
+    window.location.assign(`${startApi}/auth/google/start?${params.toString()}`);
+  }
+
+  /**
+   * The result this page came back from Google with: null when it did not, otherwise { error } or
+   * { token, user } (signin) / { verified, email } (verify), each with the portal and purpose it was started for.
+   * The result is removed from the address at once (not kept in history or bookmarks) and can be taken only once.
+   */
+  let googleReturn;
+  function takeGoogleResult() {
+    if (googleReturn !== undefined) return googleReturn;
+    googleReturn = null;
+    const match = window.location.hash.match(GOOGLE_RESULT_RE);
+    if (!match) return null;
+    let pending = null;
+    try {
+      pending = JSON.parse(sessionStorage.getItem(GOOGLE_PENDING) || 'null');
+      sessionStorage.removeItem(GOOGLE_PENDING);
+    } catch (e) { pending = null; }
+    const hash = pending && typeof pending.hash === 'string' && !GOOGLE_RESULT_RE.test(pending.hash) ? pending.hash : '';
+    history.replaceState(history.state, '', window.location.pathname + window.location.search + hash);
+    let result = null;
+    try {
+      const b64 = match[1].replace(/-/g, '+').replace(/_/g, '/');
+      result = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))));
+    } catch (e) { result = null; }
+    if (!result || result.type !== 'google-auth-result') {
+      googleReturn = { error: 'Google sign-in did not return a valid result. Try again.' };
+    } else if (!pending || !pending.state || result.state !== pending.state) {
+      // never use a result this tab did not ask for (someone else's sign-in slipped into a link)
+      googleReturn = { error: 'That Google sign-in was not started from this page. Try again.' };
+    } else if (!result.error && (pending.purpose === 'verify' ? result.verified !== true : !result.token)) {
+      googleReturn = { error: 'Google sign-in did not return a valid result. Try again.' };
+    } else {
+      googleReturn = { ...result, portal: pending.portal, purpose: pending.purpose };
+    }
+    return googleReturn;
+  }
+
+  /**
+   * Renders the Google sign-in action into `box` (which also holds the "or" divider), and finishes a sign-in
+   * that just came back from Google (onCredential(result) with result.token, or onError(message)).
+   * New servers use the OAuth callback flow; older servers can still use their browser credential endpoint.
+   */
+  async function mountGoogle(box, slot, { text = 'continue_with', portal = 'customer', onCredential, onError }) {
+    const returned = takeGoogleResult(); // first, so the result leaves the address right away
+    const finishReturned = () => {
+      if (!returned || returned.purpose === 'verify' || (returned.portal && returned.portal !== portal)) return;
+      if (returned.error) { if (onError) onError(returned.error); } else onCredential(returned);
+    };
+    const cfg = await config();
+    const enabled = cfg.googleSignIn && cfg.googleSignIn[portal];
+    if (enabled) {
+      const labels = { continue_with: 'Continue with Google', signup_with: 'Sign up with Google', signin_with: 'Sign in with Google' };
+      const label = labels[text] || labels.continue_with;
+      const content = `<span class="google-oauth-mark" aria-hidden="true">G</span>${label}`;
+      slot.innerHTML = `<button type="button" class="google-oauth-button">${content}</button>`;
+      const button = slot.querySelector('button');
+      const ready = () => { button.disabled = false; button.innerHTML = content; };
+      button.addEventListener('click', async () => {
+        if (button.disabled) return;
+        button.disabled = true;
+        button.innerHTML = '<span class="google-oauth-mark" aria-hidden="true">G</span>Opening Google…';
+        try {
+          await googleSignIn({ portal });
+        } catch (error) {
+          ready();
+          if (onError) onError(error.message);
+        }
+      });
+      // back from Google with the Back button: the browser may show this page as it was left, button busy
+      window.addEventListener('pageshow', (e) => { if (e.persisted) ready(); });
+      box.hidden = false;
+      requestAnimationFrame(() => box.classList.add('is-ready'));
+      finishReturned();
+      return true;
+    }
+    finishReturned();
+
+    const clientId = portal === 'staff' ? cfg.googleClientId : cfg.customerGoogleClientId || cfg.googleClientId;
     if (!clientId) return false;
     try { await loadScript('https://accounts.google.com/gsi/client'); } catch (e) { return false; }
     google.accounts.id.initialize({ client_id: clientId, ux_mode: 'popup', itp_support: true, callback: ({ credential }) => onCredential(credential) });
@@ -200,7 +313,7 @@
   }
 
   window.Integrations = {
-    config, mountGoogle, mountTurnstile, loadLeaflet, osmMap, facility, mountFacilityMap, directionsUrl, directionLinks, calendarLinks, calendarButtons,
+    config, mountGoogle, googleSignIn, takeGoogleResult, mountTurnstile, loadLeaflet, osmMap, facility, mountFacilityMap, directionsUrl, directionLinks, calendarLinks, calendarButtons,
     mountPolicy,
   };
 })();

@@ -1,0 +1,14 @@
+$kind: http-request
+description: |-
+  API tokens (never the token itself) and what the New token form needs
+
+  **Access:** Staff sign-in (permission: `settings`)
+
+  **Code:** `backend/routes/apiTokenAdminRoutes.js:74`
+url: "{{base_url}}/api/admin/api-tokens"
+method: GET
+auth:
+  type: bearer
+  credentials:
+    token: "{{admin_token}}"
+order: 1000

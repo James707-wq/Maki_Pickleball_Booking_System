@@ -1,0 +1,15 @@
+$kind: http-request
+name: Notifications staff have broadcast, with how many recipients read them
+description: |-
+  Notifications staff have broadcast, with how many recipients read them
+
+  **Access:** Staff sign-in (permission: `notifications`)
+
+  **Code:** `backend/routes/adminOpsRoutes.js:274`
+url: "{{base_url}}/api/admin/notifications"
+method: GET
+auth:
+  type: bearer
+  credentials:
+    token: "{{admin_token}}"
+order: 9000

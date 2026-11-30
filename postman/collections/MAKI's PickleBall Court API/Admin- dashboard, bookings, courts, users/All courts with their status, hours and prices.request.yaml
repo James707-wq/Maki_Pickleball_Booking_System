@@ -1,0 +1,14 @@
+$kind: http-request
+description: |-
+  All courts with their status, hours and prices
+
+  **Access:** Staff sign-in (permission: `courts.view`)
+
+  **Code:** `backend/routes/adminRoutes.js:341`
+url: "{{base_url}}/api/admin/courts"
+method: GET
+auth:
+  type: bearer
+  credentials:
+    token: "{{admin_token}}"
+order: 9000

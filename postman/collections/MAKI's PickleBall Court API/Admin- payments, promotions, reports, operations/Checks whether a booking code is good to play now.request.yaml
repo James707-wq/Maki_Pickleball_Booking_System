@@ -1,0 +1,28 @@
+$kind: http-request
+description: |-
+  Checks whether a booking code is good to play now (changes nothing)
+
+  **Access:** Staff sign-in (permission: `checkins or bookings`)
+  **Feature:** SF-113
+  **Code:** `backend/routes/adminOpsRoutes.js:508`
+url: "{{base_url}}/api/admin/bookings/verify"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "code": "MKI-XXXXXX-XXXX"
+    }
+auth:
+  type: bearer
+  credentials:
+    token: "{{admin_token}}"
+scripts:
+  - type: afterResponse
+    code: |-
+      const r = pm.response.json();
+      if (r.challengeId) { pm.collectionVariables.set('challenge_id', r.challengeId); console.log('Saved challenge_id: now send step 2 with the one-time code'); }
+    language: text/javascript
+order: 26000

@@ -1,0 +1,27 @@
+$kind: http-request
+name: Admins
+description: |-
+  Admins: assign a shift (the staff member is told)
+
+  **Access:** Staff sign-in (permission: `shifts`)
+
+  **Code:** `backend/routes/shiftRoutes.js:74`
+url: "{{base_url}}/api/admin/shifts"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "userId": "{{user_id}}",
+      "date": "{{date}}",
+      "startTime": "09:00",
+      "endTime": "10:00",
+      "note": "Example note"
+    }
+auth:
+  type: bearer
+  credentials:
+    token: "{{admin_token}}"
+order: 2000

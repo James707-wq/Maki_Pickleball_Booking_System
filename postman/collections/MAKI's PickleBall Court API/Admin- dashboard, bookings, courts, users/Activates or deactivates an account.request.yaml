@@ -1,0 +1,24 @@
+$kind: http-request
+description: |-
+  Activates or deactivates an account
+
+  **Access:** Staff sign-in (permission: `dashboard`)
+
+  **Code:** `backend/routes/adminRoutes.js:267`
+url: "{{base_url}}/api/admin/users/:id/active"
+method: PATCH
+headers:
+  Content-Type: application/json
+pathVariables:
+  id: "{{user_id}}"
+body:
+  type: json
+  content: |-
+    {
+      "isActive": true
+    }
+auth:
+  type: bearer
+  credentials:
+    token: "{{admin_token}}"
+order: 6000

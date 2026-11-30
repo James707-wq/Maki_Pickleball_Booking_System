@@ -1,0 +1,33 @@
+$kind: http-request
+description: |-
+  API request log, filtered by date, method, status or endpoint
+
+  **Access:** Staff sign-in (permission: `settings`)
+
+  **Code:** `backend/routes/apiTokenAdminRoutes.js:375`
+url: "{{base_url}}/api/admin/api-requests/activity"
+method: GET
+queryParams:
+  - key: method
+    value: ""
+    disabled: true
+  - key: status
+    value: ""
+    disabled: true
+  - key: endpoint
+    value: ""
+    disabled: true
+  - key: q
+    value: ""
+    disabled: true
+  - key: page
+    value: "1"
+    disabled: true
+  - key: limit
+    value: "20"
+    disabled: true
+auth:
+  type: bearer
+  credentials:
+    token: "{{admin_token}}"
+order: 13000

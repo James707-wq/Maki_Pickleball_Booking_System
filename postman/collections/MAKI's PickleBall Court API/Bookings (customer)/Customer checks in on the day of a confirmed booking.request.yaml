@@ -1,0 +1,16 @@
+$kind: http-request
+description: |-
+  Customer checks in on the day of a confirmed booking
+
+  **Access:** Customer sign-in
+
+  **Code:** `backend/routes/bookingRoutes.js:250`
+url: "{{base_url}}/api/bookings/:id/checkin"
+method: POST
+pathVariables:
+  id: "{{booking_id}}"
+auth:
+  type: bearer
+  credentials:
+    token: "{{customer_token}}"
+order: 6000

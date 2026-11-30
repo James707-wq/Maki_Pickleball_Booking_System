@@ -1,0 +1,22 @@
+$kind: http-request
+description: |-
+  Google sends the browser back here; signs the person in and returns them to the page they came from
+
+  **Access:** Public
+
+  **Code:** `backend/routes/authRoutes.js:182`
+url: "{{base_url}}/api/auth/google/callback"
+method: GET
+queryParams:
+  - key: state
+    value: ""
+    disabled: true
+  - key: error
+    value: ""
+    disabled: true
+  - key: code
+    value: MKI-XXXXXX-XXXX
+    disabled: true
+auth:
+  type: noauth
+order: 2000

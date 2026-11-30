@@ -1,0 +1,14 @@
+$kind: http-request
+description: |-
+  Which integrations are switched on (no secrets), plus what the two-step check needs.
+
+  **Access:** Staff sign-in (permission: `settings`)
+
+  **Code:** `backend/routes/integrationRoutes.js:55`
+url: "{{base_url}}/api/admin/integrations"
+method: GET
+auth:
+  type: bearer
+  credentials:
+    token: "{{admin_token}}"
+order: 1000

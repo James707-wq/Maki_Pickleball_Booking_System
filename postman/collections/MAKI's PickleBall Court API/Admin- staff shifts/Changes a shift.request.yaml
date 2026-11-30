@@ -1,0 +1,28 @@
+$kind: http-request
+description: |-
+  Changes a shift
+
+  **Access:** Staff sign-in (permission: `shifts`)
+
+  **Code:** `backend/routes/shiftRoutes.js:85`
+url: "{{base_url}}/api/admin/shifts/:id"
+method: PUT
+headers:
+  Content-Type: application/json
+pathVariables:
+  id: "{{shift_id}}"
+body:
+  type: json
+  content: |-
+    {
+      "userId": "{{user_id}}",
+      "date": "{{date}}",
+      "startTime": "09:00",
+      "endTime": "10:00",
+      "note": "Example note"
+    }
+auth:
+  type: bearer
+  credentials:
+    token: "{{admin_token}}"
+order: 3000

@@ -23,7 +23,9 @@ const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 // "2026-10-12" -> Date at 00:00 Manila time, whatever timezone the server runs in
 const manilaMidnight = (dateStr) => new Date(`${dateStr}T00:00:00+08:00`);
-const isDateStr = (s) => typeof s === 'string' && DATE_RE.test(s) && !isNaN(manilaMidnight(s).getTime());
+// a real calendar day: JavaScript rolls "2026-02-31" over to March 3, so the day must come back unchanged
+const isDateStr = (s) => typeof s === 'string' && DATE_RE.test(s) && !isNaN(manilaMidnight(s).getTime())
+  && toDateStr(manilaMidnight(s)) === s;
 // Date -> "YYYY-MM-DD" as seen in Manila
 const toDateStr = (d) => new Date(new Date(d).getTime() + MANILA_OFFSET_MS).toISOString().slice(0, 10);
 const todayStr = () => toDateStr(new Date());

@@ -1,0 +1,34 @@
+$kind: http-request
+description: |-
+  Checks new token settings and lists every problem (saves nothing)
+
+  **Access:** Staff sign-in (permission: `settings`)
+
+  **Code:** `backend/routes/apiTokenAdminRoutes.js:119`
+url: "{{base_url}}/api/admin/api-tokens/check"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "name": "Example name",
+      "scopes": [
+        "courts:read",
+        "bookings:read"
+      ],
+      "rateLimit": {
+        "limit": 100,
+        "window": "minute"
+      },
+      "expires": {
+        "days": 30
+      },
+      "replaces": ""
+    }
+auth:
+  type: bearer
+  credentials:
+    token: "{{admin_token}}"
+order: 2000

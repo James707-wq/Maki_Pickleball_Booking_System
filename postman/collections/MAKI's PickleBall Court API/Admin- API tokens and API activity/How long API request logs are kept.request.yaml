@@ -1,0 +1,14 @@
+$kind: http-request
+description: |-
+  How long API request logs are kept
+
+  **Access:** Staff sign-in (permission: `settings`)
+
+  **Code:** `backend/routes/apiTokenAdminRoutes.js:275`
+url: "{{base_url}}/api/admin/api-requests/settings"
+method: GET
+auth:
+  type: bearer
+  credentials:
+    token: "{{admin_token}}"
+order: 10000

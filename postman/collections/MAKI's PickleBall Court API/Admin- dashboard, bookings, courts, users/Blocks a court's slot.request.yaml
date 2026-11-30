@@ -1,0 +1,26 @@
+$kind: http-request
+description: |-
+  Blocks a court's slot (or a whole day) so it can't be booked
+
+  **Access:** Staff sign-in (permission: `schedule`)
+
+  **Code:** `backend/routes/adminRoutes.js:652`
+url: "{{base_url}}/api/admin/blocks"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "courtId": "{{court_id}}",
+      "date": "{{date}}",
+      "startTime": "09:00",
+      "reason": "Example reason",
+      "allDay": false
+    }
+auth:
+  type: bearer
+  credentials:
+    token: "{{admin_token}}"
+order: 18000

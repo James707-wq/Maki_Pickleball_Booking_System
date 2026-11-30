@@ -1,0 +1,26 @@
+$kind: http-request
+description: |-
+  Customer moves a booking to another date, time or court (needs approval again; the fee follows the new court)
+
+  **Access:** Customer sign-in
+
+  **Code:** `backend/routes/bookingRoutes.js:290`
+url: "{{base_url}}/api/bookings/:id/reschedule"
+method: PATCH
+headers:
+  Content-Type: application/json
+pathVariables:
+  id: "{{booking_id}}"
+body:
+  type: json
+  content: |-
+    {
+      "date": "{{date}}",
+      "startTime": "09:00",
+      "courtId": "{{court_id}}"
+    }
+auth:
+  type: bearer
+  credentials:
+    token: "{{customer_token}}"
+order: 7000

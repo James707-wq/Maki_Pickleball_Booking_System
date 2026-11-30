@@ -3,7 +3,7 @@
  * Google Calendar (mirror confirmed bookings onto the facility calendar via a service account).
  */
 const { OAuth2Client, JWT } = require('google-auth-library');
-const { env, isActive, googleClientIds } = require('./index');
+const { value, isActive, googleClientIds } = require('./index');
 
 /* ---------- Sign-In ---------- */
 let oauthClient = null;
@@ -37,18 +37,23 @@ async function verifyGoogleIdToken(credential, who) {
 
 /* ---------- Calendar ---------- */
 let calendarClient = null;
+let calendarKey = '';
 function calendar() {
+  // rebuilt when the credentials in use change (a backup restore, or another server saving new ones)
+  const key = JSON.stringify([value('GOOGLE_SERVICE_ACCOUNT_EMAIL'), value('GOOGLE_PRIVATE_KEY')]);
+  if (calendarClient && calendarKey !== key) calendarClient = null;
   if (!calendarClient) {
+    calendarKey = key;
     calendarClient = new JWT({
-      email: env('GOOGLE_SERVICE_ACCOUNT_EMAIL'),
-      key: env('GOOGLE_PRIVATE_KEY').replace(/\\n/g, '\n'), // .env files store newlines as \n
+      email: value('GOOGLE_SERVICE_ACCOUNT_EMAIL'),
+      key: value('GOOGLE_PRIVATE_KEY').replace(/\\n/g, '\n'), // .env files store newlines as \n
       scopes: ['https://www.googleapis.com/auth/calendar.events'],
     });
   }
   return calendarClient;
 }
 const eventsUrl = (id = '') =>
-  `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(env('GOOGLE_CALENDAR_ID'))}/events${id ? '/' + encodeURIComponent(id) : ''}`;
+  `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(value('GOOGLE_CALENDAR_ID'))}/events${id ? '/' + encodeURIComponent(id) : ''}`;
 const httpStatus = (e) => (e && e.response ? e.response.status : 0);
 
 const SHOW_ON_CALENDAR = ['confirmed', 'completed'];
@@ -112,4 +117,8 @@ async function syncBookingToCalendar(bookingOrId) {
   }
 }
 
-module.exports = { verifyGoogleIdToken, syncBookingToCalendar };
+module.exports = {
+  verifyGoogleIdToken,
+  syncBookingToCalendar,
+  forgetClients: () => { calendarClient = null; },
+};

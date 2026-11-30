@@ -1,0 +1,23 @@
+$kind: http-request
+description: |-
+  Step 2: makes the token (shown once); with replaces, also revokes the old token
+
+  **Access:** Staff sign-in (permission: `settings`)
+
+  **Code:** `backend/routes/apiTokenAdminRoutes.js:157`
+url: "{{base_url}}/api/admin/api-tokens"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "challengeId": "{{challenge_id}}",
+      "otp": "{{otp}}"
+    }
+auth:
+  type: bearer
+  credentials:
+    token: "{{admin_token}}"
+order: 5000

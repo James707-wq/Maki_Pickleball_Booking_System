@@ -1,0 +1,14 @@
+$kind: http-request
+description: |-
+  All announcements, published and drafts
+
+  **Access:** Staff sign-in (permission: `announcements`)
+
+  **Code:** `backend/routes/adminOpsRoutes.js:291`
+url: "{{base_url}}/api/admin/announcements"
+method: GET
+auth:
+  type: bearer
+  credentials:
+    token: "{{admin_token}}"
+order: 10000

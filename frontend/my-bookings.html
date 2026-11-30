@@ -385,12 +385,14 @@
             }
 
             try {
-              await apiRequest(`/bookings/${id}/reschedule`, {
+              const moved = await apiRequest(`/bookings/${id}/reschedule`, {
                 method: 'PATCH',
                 auth: true,
                 version: form.dataset.version,
                 body: { date, startTime, courtId },
               });
+              // another court can have another price
+              if (moved.feeChanged) alert(`Moved. The new court has a different price, so the fee is now ₱${Number(moved.booking.totalFee).toLocaleString('en-PH')}.`);
               loadBookings();
             } catch (err) {
               alert(err.message);

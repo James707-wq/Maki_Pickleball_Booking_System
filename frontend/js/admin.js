@@ -190,6 +190,7 @@ const VIEWS = {
   settings: { label: 'Hours & rules', perm: 'settings', group: 'Facility', render: renderSettings },
   location: { label: 'Location', perm: 'settings', group: 'Facility', render: renderLocation },
   integrations: { label: 'Integrations', perm: 'settings', group: 'Facility', render: renderIntegrationsPage },
+  api: { label: 'API management', perm: 'settings', group: 'Security', render: renderApiWorkspace },
   tokens: { label: 'API tokens', perm: 'settings', group: 'Security', render: renderApiTokens },
   customers: { label: 'Customers', perm: 'users', group: 'People', render: renderCustomers },
   staff: { label: 'Staff', perm: 'staff', group: 'People', render: renderStaff },
@@ -279,6 +280,7 @@ const NAV = [
     { label: 'Login security', route: 'logins', perm: 'logins', title: 'Login history and account lockouts', kw: 'login sign in signed who failed password attempts locked lockout unlock ip suspicious brute force' },
     { label: 'Active sessions', route: 'sessions', perm: 'sessions', title: 'Session Management', kw: 'sessions signed in logged in online devices end sign out log out kick force logout terminate' },
     { label: 'Audit logs', route: 'audit', perm: 'audit', title: 'Audit Logs', kw: 'history activity log who changed monitoring security export csv' },
+    { label: 'API management', route: 'api', perm: 'settings', title: 'API overview, explorer, documentation and usage', kw: 'api developer endpoint explorer documentation usage analytics request activity' },
     { label: 'API tokens', route: 'tokens', perm: 'settings', title: 'API tokens for other systems', kw: 'api token key access bearer system app script door panel spreadsheet sheets zapier machine v1' },
   ] },
   { group: 'data', label: 'Data', icon: 'data', children: [
@@ -293,6 +295,38 @@ const NAV = [
     { label: 'Help & support', route: 'help', perm: 'dashboard', title: 'Help and Support', kw: 'help support how to guide instructions ask admin contact question problem' },
   ] },
 ];
+
+// Keys each integration's "Change keys / settings" form edits. `required` only marks the label (*): a blank field
+// keeps its current value. `shown` values are public anyway (the sign-in pages send them to every visitor), so the
+// form fills them in; every other value stays on the server and is never shown again.
+const INT_CREDENTIAL_FIELDS = {
+  googleSignIn: [
+    { key: 'GOOGLE_CLIENT_ID', label: 'Client ID', required: true, shown: true, hint: 'For staff, and for customers unless a customer client is set' },
+    { key: 'GOOGLE_CLIENT_SECRET', label: 'Client secret', required: true, secret: true },
+    { key: 'CUSTOM_GOOGLE_CLIENT_ID', label: 'Customer client ID', shown: true, hint: 'Optional: a second OAuth client just for customers' },
+    { key: 'CUSTOM_GOOGLE_CLIENT_SECRET', label: 'Customer client secret', secret: true, hint: 'Needed with a customer client ID' },
+    { key: 'GOOGLE_CALLBACK_URL', label: 'Callback URL', required: true, shown: true, hint: 'Add it to "Authorized redirect URIs" in Google Cloud Console' },
+    { key: 'GOOGLE_AUTH_CALLS_PER_MINUTE', label: 'Calls per minute', required: true, shown: true, type: 'number', defaultValue: '20', max: '1000', hint: 'Google sign-in requests allowed per visitor each minute' },
+  ],
+  googleCalendar: [
+    { key: 'GOOGLE_CALENDAR_ID', label: 'Calendar ID', required: true, hint: 'Under the calendar\'s settings in Google Calendar' },
+    { key: 'GOOGLE_SERVICE_ACCOUNT_EMAIL', label: 'Service account email', required: true, hint: 'Share the calendar with it ("Make changes to events")' },
+    { key: 'GOOGLE_PRIVATE_KEY', label: 'Private key', required: true, secret: true, multiline: true, hint: 'From the service account\'s JSON key file' },
+  ],
+  turnstile: [
+    { key: 'TURNSTILE_SITE_KEY', label: 'Site key', required: true, shown: true },
+    { key: 'TURNSTILE_SECRET_KEY', label: 'Secret key', required: true, secret: true },
+  ],
+  email: [
+    { key: 'EMAIL_FROM', label: 'From address', required: true, hint: 'An address, or "Name &lt;address&gt;"' },
+    { key: 'RESEND_API_KEY', label: 'Resend API key', secret: true, hint: 'Recommended. Or fill in the SMTP fields below' },
+    { key: 'RESEND_API_URL', label: 'Resend API URL', hint: 'Optional' },
+    { key: 'EMAIL_HOST', label: 'SMTP host' },
+    { key: 'EMAIL_PORT', label: 'SMTP port', type: 'number' },
+    { key: 'EMAIL_USER', label: 'SMTP username' },
+    { key: 'EMAIL_PASS', label: 'SMTP password', secret: true },
+  ],
+};
 
 const NAV_KEY = 'adminNavCollapsed';
 let navCollapsed = new Set();
@@ -1764,30 +1798,23 @@ async function initFacilityMap(pin) {
 
 /* =====================================================================
    Integrations page: turn each third-party service on/off.
-   A service runs only when its keys are in backend/.env AND it is
-   switched on here. Setup steps live in a "Set up" / "Details" dialog.
+   A service runs only when its credentials are configured AND it is switched on here.
+   Credentials may be in backend/.env or saved from this page.
    ===================================================================== */
-const INT_ICON = {
-  googleSignIn: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6 8-6s8 2 8 6"/>',
-  turnstile: '<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/>',
-  googleCalendar: '<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>',
-  maps: '<path d="M12 21s-7-6.2-7-11.5a7 7 0 0114 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>',
-  weather: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
-  email: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>',
-  qrCheckin: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h4v-3"/>',
-  webhook: '<path d="M14 4h6v6M20 4l-9 9"/><path d="M18 14v5a1 1 0 01-1 1H5a1 1 0 01-1-1V7a1 1 0 011-1h5"/>',
-};
 
 const INTEGRATIONS = [
   {
     key: 'googleSignIn', name: 'Google Sign-In', group: 'Sign-in',
     what: 'Customers and staff sign in with Google',
-    env: ['GOOGLE_CLIENT_ID', 'CUSTOM_GOOGLE_CLIENT_ID'],
+    env: [
+      'GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET', 'CUSTOM_GOOGLE_CLIENT_ID', 'CUSTOM_GOOGLE_CLIENT_SECRET',
+      'GOOGLE_CALLBACK_URL', 'GOOGLE_AUTH_CALLS_PER_MINUTE',
+    ],
     steps: [
       'Google Cloud Console → APIs & Services → Credentials → create an OAuth client ID ("Web application").',
-      'Add your site (e.g. http://localhost:5000) under "Authorized JavaScript origins".',
-      'Put the client ID in <code>GOOGLE_CLIENT_ID</code> and restart the server. Staff use it on the admin sign-in page, and customers use it too unless you set the next one.',
-      'Optional: give customers their own Google client (its own name and logo on Google\'s sign-in screen, or a customer site on another address). Create a second OAuth client ID the same way, put it in <code>CUSTOM_GOOGLE_CLIENT_ID</code> and restart the server.',
+      'Add the callback URL shown under <b>Credentials</b> on this page as an "Authorized redirect URI".',
+      'Enter the client ID and client secret under <b>Credentials</b>, or set <code>GOOGLE_CLIENT_ID</code> and <code>GOOGLE_CLIENT_SECRET</code> in backend/.env and restart.',
+      'Optional: create a second OAuth client for customers and enter its client ID and secret under <b>Credentials</b>, or set <code>CUSTOM_GOOGLE_CLIENT_ID</code> and <code>CUSTOM_GOOGLE_CLIENT_SECRET</code> in backend/.env.',
     ],
     more: 'Customers: "Continue with Google" on the login and sign-up pages; a new email gets a customer account. Staff: only existing staff/admin accounts with the same email can open the admin console.',
   },
@@ -1797,7 +1824,7 @@ const INTEGRATIONS = [
     env: ['TURNSTILE_SITE_KEY', 'TURNSTILE_SECRET_KEY'],
     steps: [
       'dash.cloudflare.com → Turnstile → Add site.',
-      'Put the site key and secret key in backend/.env and restart the server.',
+      'Enter the site key and secret key under <b>Credentials</b> on this Integrations page, or put them in backend/.env and restart.',
     ],
     more: 'Runs invisibly on the admin sign-in and the customer login, sign-up and forgot-password pages. Testing keys that always pass are listed in backend/.env.example.',
   },
@@ -1808,7 +1835,7 @@ const INTEGRATIONS = [
     steps: [
       'Google Cloud Console: enable the Google Calendar API, create a service account and download a JSON key.',
       'Share the facility calendar with the service account email ("Make changes to events").',
-      'Put the calendar ID, service account email and private key in backend/.env and restart the server.',
+      'Enter the calendar ID, service account email and private key under <b>Credentials</b> on this Integrations page, or put them in backend/.env and restart.',
     ],
     more: 'Facility calendar events update when a booking is moved, cancelled or rejected. Customers see an "Add to Google Calendar" button on confirmed bookings.',
   },
@@ -1830,9 +1857,9 @@ const INTEGRATIONS = [
     env: ['RESEND_API_KEY', 'EMAIL_FROM'],
     steps: [
       'Recommended: sign up at resend.com (free tier), verify your domain and create an API key.',
-      'Put it in <code>RESEND_API_KEY</code> and set <code>EMAIL_FROM</code>, e.g. <code>MAKI\'s PickleBall &lt;bookings@yourdomain.com&gt;</code>.',
+      'Enter the key and sender under <b>Credentials</b> on this Integrations page, or set <code>RESEND_API_KEY</code> and <code>EMAIL_FROM</code> in backend/.env.',
       'Or keep using an SMTP mailbox (<code>EMAIL_HOST</code>, <code>EMAIL_PORT</code>, <code>EMAIL_USER</code>, <code>EMAIL_PASS</code>), which can land in spam more often.',
-      'Restart the server.',
+      'SMTP credentials can also be entered under <b>Credentials</b>. Values in the admin panel take precedence over backend/.env.',
     ],
     more: 'Sent for: booking received, approved or not approved, cancelled by the facility, moved, payment received, refund, expired and the 2-hour reminder, to customers who have not turned emails off on their Profile page. The approval email includes a calendar file with a 2-hour reminder. Password resets, admin one-time codes and integration change alerts are always sent when email is set up, even if this switch is off.',
   },
@@ -1881,7 +1908,7 @@ function serverSettingsCard(e) {
   if (!items.length) return '';
   return `<div class="card env-card"><div class="pad">
     <h2 class="env-title">Server settings <span class="muted">backend/.env</span></h2>${items.join('')}
-    <p class="sub env-line">Only the names of settings are shown, never their values. Every admin is notified when they change.</p>
+    <p class="sub env-line">Only setting names are shown, never values. These checks cover backend/.env; matching credentials saved under Integrations take precedence. Every admin is notified when .env settings change.</p>
   </div></div>`;
 }
 
@@ -1894,8 +1921,26 @@ function integrationNote(x, st, facility) {
   return '';
 }
 
+/** The sign-in pages' public settings (client IDs, Turnstile site key): fresh, not the copy cached at page load. */
+const publicIntegrationConfig = () => fetch(`${window.API_ROOT || '/api'}/integrations/config`, { cache: 'no-store' })
+  .then((r) => r.json()).catch(() => ({}));
+
+/* "Verify" for Google Sign-In is a live sign-in, so its last result is kept in this browser, with the client ID it
+   was made with: a new client ID shows "Not verified" again. */
+const INT_VERIFIED_KEY = 'intVerified';
+const verifiedRecords = () => { try { return JSON.parse(localStorage.getItem(INT_VERIFIED_KEY) || '{}') || {}; } catch (e) { return {}; } };
+const googleClientFor = (pub, portal) => (portal === 'staff' ? pub.googleClientId : pub.customerGoogleClientId || pub.googleClientId) || '';
+async function rememberGoogleVerified(result) {
+  const pub = await publicIntegrationConfig();
+  const records = verifiedRecords();
+  records.googleSignIn = { email: result.email, portal: result.portal, at: Date.now(), clientId: googleClientFor(pub, result.portal) };
+  try { localStorage.setItem(INT_VERIFIED_KEY, JSON.stringify(records)); } catch (e) { /* storage off */ }
+}
+
+const intKeysOpen = new Set(); // which "Change keys / settings" sections are open, kept across redraws
+
 async function renderIntegrationsPage() {
-  const d = await api('/integrations');
+  const [d, pub] = await Promise.all([api('/integrations'), publicIntegrationConfig()]);
   // A service the server doesn't report means the server is running older code than this page:
   // show it as "restart needed" instead of failing.
   const i = { ...d.integrations };
@@ -1907,27 +1952,115 @@ async function renderIntegrationsPage() {
   setHead('Integrations', `${running} of ${INTEGRATIONS.length} running · turning one on or off asks for your PIN and a one-time code`,
     '<button class="btn" type="button" id="intReset">Reset to defaults</button>');
 
-  const status = (st) => (st.unknown ? ['none', 'Restart needed'] : st.active ? ['on', 'On'] : st.configured ? ['off', 'Off'] : ['none', 'Not set up']);
   const envProblems = (d.env && d.env.problems) || [];
-  const row = (x) => {
+  const credentialsOf = (key) => (d.credentials && d.credentials[key]) || [];
+  const hasKeysForm = (key) => Boolean(INT_CREDENTIAL_FIELDS[key] && d.credentials && d.credentials[key]);
+
+  const badge = (st) => {
+    const [cls, label] = st.unknown ? ['none', 'Restart needed'] : st.active ? ['on', 'Enabled']
+      : !st.configured ? ['setup', 'Not set up'] : ['off', 'Disabled'];
+    return `<span class="int-badge ${cls}">${label}</span>`;
+  };
+
+  /** Where the values come from: "Using default" is backend/.env, like the screens' "Restore default". */
+  const valuesLine = (x, st) => {
+    if (x.key === 'webhook') return st.configured ? 'Saved here (encrypted)' : 'Not set up yet';
+    if (!INT_CREDENTIAL_FIELDS[x.key]) return 'Built in, nothing to set up';
+    const set = credentialsOf(x.key).filter((c) => c.source !== 'none');
+    if (set.some((c) => c.source === 'unreadable')) return '<span class="int-bad">A saved value can\'t be read (JWT_SECRET changed?): replace it or restore default</span>';
+    if (!set.length) return 'Nothing entered yet';
+    const admin = set.filter((c) => c.source === 'admin').length;
+    if (!admin) return '<b>Using default</b> (backend/.env)';
+    return admin === set.length ? '<b>Saved here</b> (encrypted, overrides backend/.env)' : '<b>Some saved here</b>, the rest from backend/.env';
+  };
+
+  const verifiedLine = (x, st) => {
+    if (x.key !== 'googleSignIn' || !st.configured) return '';
+    const rec = verifiedRecords().googleSignIn;
+    const ok = rec && rec.clientId && rec.clientId === googleClientFor(pub, rec.portal);
+    return ok
+      ? `<p class="int-verified ok">Verified as ${esc(rec.email)} · ${esc(fmtStamp(rec.at))}</p>`
+      : '<p class="int-verified">Not verified</p>';
+  };
+
+  const actions = (x, st) => {
+    const out = [];
+    if (st.unknown) return '';
+    if (st.configured) {
+      out.push(`<button class="btn" type="button" data-int-turn="${st.switchedOn ? 'off' : 'on'}" data-key="${x.key}">${st.switchedOn ? 'Disable' : 'Enable'}</button>`);
+    } else {
+      out.push(`<button class="btn primary" type="button" data-setup="${x.key}">Set up</button>`);
+    }
+    if (x.key === 'googleSignIn' && st.active) out.push(`<button class="btn" type="button" data-verify-google="${st.staffClient ? 'staff' : 'customer'}">Verify</button>`);
+    if (x.key === 'webhook' && st.configured) out.push('<button class="btn" type="button" data-setup="webhook">Settings</button>');
+    return out.join('');
+  };
+
+  /** The "Change keys / settings" section: the provider's keys, two to a row. */
+  const keysForm = (x) => {
+    const fields = INT_CREDENTIAL_FIELDS[x.key];
+    const byKey = Object.fromEntries(credentialsOf(x.key).map((c) => [c.key, c]));
+    const shownValue = {
+      GOOGLE_CLIENT_ID: pub.googleClientId,
+      CUSTOM_GOOGLE_CLIENT_ID: i.googleSignIn.customerClient === 'own' ? pub.customerGoogleClientId : '',
+      GOOGLE_CALLBACK_URL: d.googleCallbackUrl,
+      GOOGLE_AUTH_CALLS_PER_MINUTE: d.googleCallsPerMinute,
+      TURNSTILE_SITE_KEY: pub.turnstileSiteKey,
+    };
+    const sourceHint = { admin: 'Saved here', env: 'From backend/.env', unreadable: 'Saved value can\'t be read: enter it again', none: '' };
+    const cell = (item) => {
+      const c = byKey[item.key] || { source: 'none' };
+      const initial = item.shown ? String(shownValue[item.key] || (c.source === 'none' ? item.defaultValue || '' : '')) : '';
+      const placeholder = item.secret
+        ? (c.source === 'admin' ? '•••••••• saved' : c.source === 'env' ? '•••••••• from backend/.env' : '')
+        : (!initial && c.source === 'admin' ? 'Saved; blank keeps it' : !initial && c.source === 'env' ? 'From backend/.env; blank keeps it' : '');
+      const attrs = `name="${esc(item.key)}" data-initial="${esc(initial)}" maxlength="10000" autocomplete="off" spellcheck="false"${placeholder ? ` placeholder="${esc(placeholder)}"` : ''}`;
+      const input = item.multiline
+        ? `<textarea ${attrs} rows="4"></textarea>`
+        : `<input ${attrs} type="${item.secret ? 'password' : item.type || 'text'}"${item.type === 'number' ? ` min="1" max="${item.max || '65535'}"` : ''}${initial ? ` value="${esc(initial)}"` : ''} />`;
+      const hint = [c.ignoredEnv ? 'Saved as blank here, so backend/.env is ignored' : sourceHint[c.source], item.hint].filter(Boolean).join(' · ');
+      // save it as blank here, so the backend/.env value is not used
+      const ignore = c.source === 'env'
+        ? `<label class="int-ignore" title="Save this as blank here, so the backend/.env value is not used"><input type="checkbox" name="ignore_${esc(item.key)}" aria-label="Ignore the backend/.env ${esc(item.label)}" />Ignore .env value</label>` : '';
+      return `<div class="int-field${item.multiline ? ' wide' : ''}">${field(`${esc(item.label)}${item.required ? ' <span class="req" aria-hidden="true">*</span>' : ''}`, input)}${hint || ignore ? `<div class="int-hint"><small>${hint}</small>${ignore}</div>` : ''}</div>`;
+    };
+    const hasAdmin = credentialsOf(x.key).some((c) => c.source === 'admin' || c.source === 'unreadable');
+    const open = intKeysOpen.has(x.key);
+    return `<div class="int-keys">
+      <button type="button" class="btn int-keys-toggle" data-keys="${x.key}" aria-expanded="${open}" aria-controls="intKeys-${x.key}">
+        Change keys / settings <span class="int-sign" aria-hidden="true">${open ? '−' : '+'}</span></button>
+      <form class="int-keys-form" id="intKeys-${x.key}" data-service="${x.key}" novalidate${open ? '' : ' hidden'}>
+        <div class="int-keys-grid">${fields.map(cell).join('')}</div>
+        <div class="msg error hidden" role="alert"></div>
+        <div class="int-keys-foot">
+          <span class="sub">Saving asks for your PIN and a one-time code. Every admin is alerted.</span>
+          <button type="submit" class="btn" disabled>Save changes</button>
+          <button type="button" class="btn" data-restore="${x.key}"${hasAdmin ? '' : ' disabled'} title="Use the values in backend/.env">Restore default</button>
+        </div>
+      </form>
+    </div>`;
+  };
+
+  const card = (x) => {
     const st = i[x.key];
-    const [cls, label] = status(st);
     const note = integrationNote(x, st, d.facility);
-    const envKeys = [...new Set(envProblems.filter((p) => p.service === x.key).map((p) => p.key))];
-    return `<li class="int-row" data-key="${x.key}">
-      <span class="int-ico" aria-hidden="true"><svg viewBox="0 0 24 24">${INT_ICON[x.key]}</svg></span>
-      <span class="int-main">
-        <b>${esc(x.name)}</b>
-        <span class="int-what">${esc(x.what)}</span>
-        ${note ? `<span class="int-warn">${note}</span>` : ''}
-        ${envKeys.length ? `<span class="int-warn bad">Check ${esc(andList(envKeys))} in backend/.env (see Server settings above)</span>` : ''}
-      </span>
-      <span class="int-state ${cls}"><i aria-hidden="true"></i>${label}</span>
-      ${st.configured
-        ? `<button class="btn small ghost" type="button" data-guide="${x.key}">Details</button>
-           <label class="switch"><input type="checkbox" data-int="${x.key}" ${st.switchedOn ? 'checked' : ''} aria-label="${esc(x.name)}" /><span></span></label>`
-        : `<button class="btn small" type="button" data-guide="${x.key}">Set up</button><span class="switch-gap" aria-hidden="true"></span>`}
-    </li>`;
+    const adminKeys = new Set(credentialsOf(x.key).filter((c) => c.source === 'admin').map((c) => c.key));
+    const envKeys = [...new Set(envProblems.filter((p) => p.service === x.key && !adminKeys.has(p.key)).map((p) => p.key))];
+    return `<section class="card int-card" data-key="${x.key}" aria-labelledby="intName-${x.key}">
+      <div class="int-card-top">
+        <div class="int-card-info">
+          <h3 id="intName-${x.key}">${esc(x.name)}</h3>
+          <p class="int-desc">${esc(x.what)}. <button type="button" class="int-link" data-guide="${x.key}">${x.key === 'webhook' ? 'How it works' : st.configured ? 'Details' : 'How to set it up'}</button></p>
+          <p class="int-meta"><span class="int-meta-k">Status:</span> ${badge(st)}</p>
+          <p class="int-meta"><span class="int-meta-k">Values:</span> ${valuesLine(x, st)}</p>
+          ${verifiedLine(x, st)}
+          ${note ? `<p class="int-warn">${note}</p>` : ''}
+          ${envKeys.length ? `<p class="int-warn bad">Check ${esc(andList(envKeys))} in backend/.env (see Server settings above)</p>` : ''}
+        </div>
+        <div class="int-card-actions">${actions(x, st)}</div>
+      </div>
+      ${hasKeysForm(x.key) ? keysForm(x) : ''}
+    </section>`;
   };
 
   const groups = [...new Set(INTEGRATIONS.map((x) => x.group))];
@@ -1935,36 +2068,131 @@ async function renderIntegrationsPage() {
       The server is running an older version and doesn't know about: ${esc(unknown.join(', '))}.
       Restart it (Ctrl + C, then <code>npm --prefix backend start</code>) and reload this page.</div>` : ''}
     ${serverSettingsCard(d.env)}
-    <div class="card int-list">${groups.map((g) => `
+    <div class="int-cards">${groups.map((g) => `
       <h2 class="int-group">${esc(g)}</h2>
-      <ul>${INTEGRATIONS.filter((x) => x.group === g).map(row).join('')}</ul>`).join('')}
+      ${INTEGRATIONS.filter((x) => x.group === g).map(card).join('')}`).join('')}
     </div>
-    ${sec && !sec.canSendCodes ? `<div class="msg error int-foot" role="status">Integrations can't be turned on or off until email is set up:
-      the one-time codes are sent by email. See <b>Email</b> above.</div>` : ''}
+    ${sec && !sec.canSendCodes ? `<div class="msg error int-foot" role="status">Sensitive integration changes need email so the one-time code can be sent.
+      Configure Email in backend/.env first, then restart the server.</div>` : ''}
     ${sec && sec.viaConsole ? `<div class="msg note int-foot" role="status">Email is not set up on this server, so one-time codes are printed in the
       <b>server console</b> (development only). Set up <b>Email</b> above to get them by email.</div>` : ''}
-    <p class="sub int-foot">Keys stay in backend/.env on the server and are never shown here (the custom API's signing secret is kept encrypted in the database).
-      Turning a service on or off asks for your security PIN, then a one-time code${sec && sec.canSendCodes && !sec.viaConsole ? ` sent to ${esc(andList(sec.codeTo))}` : ''}.
+    <p class="sub int-foot">Keys can stay in backend/.env (the default) or be saved here, encrypted; secret values are never shown again. The custom API's signing secret is also kept encrypted in the database.
+      Turning a service on or off, or changing its keys, asks for your security PIN, then a one-time code${sec && sec.canSendCodes && !sec.viaConsole ? ` sent to ${esc(andList(sec.codeTo))}` : ''}.
       Every admin is alerted about each change.</p>`;
 
-  view.onchange = (e) => {
-    const box = e.target.closest('input[data-int]');
-    if (!box) return;
-    box.disabled = true; // keeps its new position until the change is confirmed or cancelled
-    if (!sec) { toast('The server is running an older version. Restart it, then reload this page.', true); renderIntegrationsPage(); return; }
-    changeIntegrations({ [box.dataset.int]: box.checked }, sec);
+  const older = () => toast('The server is running an older version. Restart it, then reload this page.', true);
+  const setKeysOpen = (key, open) => {
+    const form = $(`#intKeys-${key}`);
+    const toggle = view.querySelector(`[data-keys="${key}"]`);
+    if (!form || !toggle) return null;
+    form.hidden = !open;
+    toggle.setAttribute('aria-expanded', String(open));
+    toggle.querySelector('.int-sign').textContent = open ? '−' : '+';
+    if (open) intKeysOpen.add(key); else intKeysOpen.delete(key);
+    return form;
   };
+
   view.onclick = (e) => {
+    const turn = e.target.closest('[data-int-turn]');
+    if (turn) {
+      if (!sec) return older();
+      return changeIntegrations({ [turn.dataset.key]: turn.dataset.intTurn === 'on' }, sec);
+    }
+    const verifyGoogle = e.target.closest('[data-verify-google]');
+    if (verifyGoogle) return verifyGoogleSignIn(verifyGoogle, verifyGoogle.dataset.verifyGoogle);
+    const keys = e.target.closest('[data-keys]');
+    if (keys) return setKeysOpen(keys.dataset.keys, keys.getAttribute('aria-expanded') !== 'true');
+    const setup = e.target.closest('[data-setup]');
+    if (setup) {
+      const key = setup.dataset.setup;
+      if (key === 'webhook') return openWebhook();
+      const form = hasKeysForm(key) ? setKeysOpen(key, true) : null;
+      if (!form) return integrationGuide(INTEGRATIONS.find((x) => x.key === key), i[key], d.facility);
+      const first = form.querySelector('input:not([type=checkbox]), textarea');
+      if (first) first.focus();
+      return;
+    }
+    const restore = e.target.closest('[data-restore]');
+    if (restore) {
+      if (!sec) return older();
+      return saveIntegrationCredentials(restore.dataset.restore, { service: restore.dataset.restore, clear: true }, sec);
+    }
     const b = e.target.closest('[data-guide]');
     if (!b) return;
     if (b.dataset.guide === 'webhook') return openWebhook();
     integrationGuide(INTEGRATIONS.find((x) => x.key === b.dataset.guide), i[b.dataset.guide], d.facility);
   };
+
+  // "Save changes" is available once something in the form differs from what is saved
+  const edits = (form) => {
+    const fields = INT_CREDENTIAL_FIELDS[form.dataset.service];
+    const values = {};
+    fields.forEach((item) => {
+      const input = form.elements[item.key];
+      const v = String(input.value || '').trim();
+      if (v && v !== input.dataset.initial) values[item.key] = v; // blank keeps the current value
+    });
+    const clearFields = fields.filter((item) => form.elements[`ignore_${item.key}`] && form.elements[`ignore_${item.key}`].checked).map((item) => item.key);
+    return { values, clearFields };
+  };
+  view.oninput = (e) => {
+    const form = e.target.closest('.int-keys-form');
+    if (!form) return;
+    const { values, clearFields } = edits(form);
+    form.querySelector('button[type=submit]').disabled = !Object.keys(values).length && !clearFields.length;
+  };
+  view.querySelectorAll('.int-keys-form').forEach((form) => onSubmit(form, async () => {
+    if (!sec) throw new Error('The server is running an older version. Restart it, then reload this page.');
+    const service = form.dataset.service;
+    const { values, clearFields } = edits(form);
+    if (clearFields.some((key) => values[key])) throw new Error('Enter a new value or ignore the backend/.env value, not both.');
+    if (!Object.keys(values).length && !clearFields.length) throw new Error('Change a value first.');
+    saveIntegrationCredentials(service, { service, values, clearFields }, sec);
+  }));
+
   $('#intReset').onclick = () => {
-    if (!sec) return toast('The server is running an older version. Restart it, then reload this page.', true);
+    if (!sec) return older();
     openResetIntegrations();
   };
   refreshView = renderIntegrationsPage;
+}
+
+/** Saves (or with body.clear, restores backend/.env for) one service's keys: security PIN, then a one-time code. */
+function saveIntegrationCredentials(service, body, sec) {
+  const name = intName(service);
+  redrawIntegrationsOnClose();
+  twoStepChange({
+    what: body.clear ? `Restore the backend/.env values for ${name}` : `Update ${name} keys and settings`,
+    sec,
+    start: (pin) => api('/integrations/credentials/verify', { method: 'POST', body: { ...body, pin } }),
+    resend: (challengeId) => api('/integrations/credentials/verify/resend', { method: 'POST', body: { challengeId } }),
+    confirm: (challengeId, otp) => api('/integrations/credentials', { method: 'PUT', body: { challengeId, otp } }),
+    done: (res) => {
+      toast(`${body.clear ? `${name} now uses the backend/.env values.` : `${name} keys saved.`}${res.alertEmailed ? ' The admins were emailed about it.' : ''}`);
+    },
+  });
+}
+
+// The page goes to Google and comes back to this screen; init() shows the result (googleVerifyResult).
+async function verifyGoogleSignIn(button, portal) {
+  if (!window.Integrations || !window.Integrations.googleSignIn) return toast('Reload the admin page to verify Google sign-in.', true);
+  const ready = () => { if (button.isConnected) { button.disabled = false; button.textContent = 'Verify'; } };
+  button.disabled = true;
+  button.textContent = 'Opening Google…';
+  // back from Google with the Back button: the browser may show this page as it was left
+  window.addEventListener('pageshow', (e) => { if (e.persisted) ready(); }, { once: true });
+  try {
+    await window.Integrations.googleSignIn({ portal, purpose: 'verify' });
+  } catch (error) {
+    ready();
+    toast(error.message, true);
+  }
+}
+
+/** Back from "Verify" (Integrations -> Google Sign-In): read the result before the address is routed. */
+function googleVerifyResult() {
+  const result = window.Integrations && window.Integrations.takeGoogleResult ? window.Integrations.takeGoogleResult() : null;
+  return result && (result.purpose === 'verify' || result.error) ? result : null;
 }
 
 /* ---------- Two-step check before an integration is turned on or off ----------
@@ -2029,7 +2257,9 @@ function twoStepChange({ what, sec, start, resend, confirm, done, onClose }) {
   const askCode = (r) => {
     if (closed) return;
     const { challengeId } = r;
-    show('Enter the one-time code', `${head(2)}<span id="codeWhere">${whereText(r)}</span></p>
+    const credentialCheck = r.credentialCheck && r.credentialCheck.message
+      ? `<p class="sub">${esc(r.credentialCheck.message)}</p>` : '';
+    show('Enter the one-time code', `${head(2)}<span id="codeWhere">${whereText(r)}</span></p>${credentialCheck}
       <form id="codeStep">
         ${field('6-digit code', '<input name="otp" class="otp-input" type="text" inputmode="numeric" pattern="[0-9]{6}" minlength="6" maxlength="6" title="6 digits" required autocomplete="one-time-code" />',
           `It works once and expires in ${esc(r.expiresInMinutes || 10)} minutes.`)}
@@ -2111,7 +2341,7 @@ function twoStepChange({ what, sec, start, resend, confirm, done, onClose }) {
 
   if (!sec.canSendCodes) {
     show('Set up email first', `<p style="margin-top:0;">This change needs a one-time code sent to your email, but email is not set up on the server.</p>
-      <p class="sub">Add <code>RESEND_API_KEY</code> (or <code>EMAIL_HOST</code>, <code>EMAIL_PORT</code>, <code>EMAIL_USER</code> and <code>EMAIL_PASS</code>) to backend/.env and restart the server.</p>
+      <p class="sub">Set up Email in backend/.env and restart the server so it can send one-time codes. After that, you can update provider credentials under Integrations.</p>
       <div class="dlg-foot"><button type="button" class="btn" data-close>Close</button></div>`, '[data-close]');
     return;
   }
@@ -2122,11 +2352,13 @@ function twoStepChange({ what, sec, start, resend, confirm, done, onClose }) {
 function integrationGuide(x, st, facility) {
   const facts = [];
   if (x.key === 'googleSignIn' && st.configured && st.customerClient) {
-    facts.push(st.staffClient ? 'Staff and admins: the client ID in <code>GOOGLE_CLIENT_ID</code> (admin sign-in page).'
-      : 'No <code>GOOGLE_CLIENT_ID</code>, so the admin sign-in page has no Google button.');
+    facts.push(st.staffClient ? 'Staff and admins: Google sign-in is configured for the admin sign-in page.'
+      : 'Staff Google sign-in needs both <code>GOOGLE_CLIENT_ID</code> and <code>GOOGLE_CLIENT_SECRET</code>.');
     facts.push(st.customerClient === 'own'
-      ? 'Customers: their own client ID in <code>CUSTOM_GOOGLE_CLIENT_ID</code> (login and sign-up pages).'
-      : 'Customers: the same client ID as staff. Set <code>CUSTOM_GOOGLE_CLIENT_ID</code> to give them their own.');
+      ? 'Customers: their own Google client is configured for login and sign-up.'
+      : st.customerClient === 'shared'
+        ? 'Customers: using the staff Google client for login and sign-up.'
+        : 'Customer Google sign-in needs a client ID and matching client secret.');
   }
   if (x.key === 'maps' && facility.lat != null) facts.push(`Pinned at ${esc(Number(facility.lat).toFixed(4))}, ${esc(Number(facility.lng).toFixed(4))}${facility.address ? ` (${esc(facility.address)})` : ''}.`);
   if (x.more) facts.push(esc(x.more));
@@ -2239,7 +2471,7 @@ async function openWebhook() {
   const kinds = (n) => (n === d.events.length ? 'every booking event' : `${n} kind${n === 1 ? '' : 's'} of booking event`);
   const [stateCls, stateText] = !w.url ? ['note', 'Not set up yet. Enter the address of your system, choose the events and save.']
     : w.secretSet && !w.secretReadable ? ['error', "The saved secret can't be read any more (JWT_SECRET in backend/.env changed), so nothing is sent. Make a new secret and save."]
-      : !w.switchedOn ? ['note', `Off: nothing is sent to ${host}. Turn it on with its switch on the Integrations page.`]
+      : !w.switchedOn ? ['note', `Off: nothing is sent to ${host}. Turn it on with Enable on its Integrations card.`]
         : ['ok', `On: sending ${kinds(w.events.length)} to ${host}.`];
   const radio = (value, label, checked, hint = '') => `<label class="check"><input type="radio" name="secretMode" value="${value}"${checked ? ' checked' : ''} />
     <span><b>${esc(label)}</b>${hint ? `<span class="sub">${hint}</span>` : ''}</span></label>`;
@@ -2434,11 +2666,653 @@ async function openResetIntegrations() {
 }
 
 /* =====================================================================
+   API workspace: safe same-origin Explorer for the existing /api/v1.
+   Analytics and server-side activity remain empty until backend telemetry exists.
+   ===================================================================== */
+const API_WORKSPACE_TABS = [
+  ['overview', 'Overview'],
+  ['explorer', 'Explorer'],
+  ['docs', 'Documentation'],
+  ['analytics', 'Analytics'],
+  ['activity', 'Activity'],
+  ['settings', 'Settings'],
+];
+const API_ENDPOINTS = [
+  { method: 'GET', path: '/me', scope: 'Any token', summary: 'Inspect the calling token name, scopes, limit and expiry.' },
+  { method: 'GET', path: '/courts', scope: 'courts:read', summary: 'List courts, prices and opening hours.' },
+  { method: 'GET', path: '/courts/:id/availability?date=YYYY-MM-DD', scope: 'courts:read', summary: 'Get free and taken times for a court on a date.' },
+  { method: 'GET', path: '/bookings?from=&to=&status=&court=&page=&limit=', scope: 'bookings:read', summary: 'List bookings for a date range; customers:read adds contact details.' },
+  { method: 'GET', path: '/bookings/:reference', scope: 'bookings:read', summary: 'Get one booking by its reference.' },
+  { method: 'POST', path: '/check-ins', scope: 'checkins:write', summary: 'Check in a confirmed booking using its reference or QR code.' },
+];
+const apiBaseUrl = () => {
+  const root = String(window.API_ROOT || '/api').replace(/\/+$/, '');
+  try { return new URL(`${root}/v1`, location.href).toString().replace(/\/+$/, ''); } catch (e) { return `${location.origin}/api/v1`; }
+};
+
+async function renderApiWorkspace(params) {
+  const requested = params.get('tab');
+  const tab = API_WORKSPACE_TABS.some(([id]) => id === requested) ? requested : 'overview';
+  const baseUrl = apiBaseUrl();
+  const routeHash = location.hash;
+  const telemetrySettings = ['analytics', 'activity', 'settings'].includes(tab)
+    ? await api('/api-requests/settings')
+    : null;
+  if (location.hash !== routeHash) return;
+  setHead('API management', 'The external API for connected systems',
+    '<a class="btn primary" href="#/tokens">Manage API tokens</a>');
+  view.innerHTML = `
+    <nav class="api-tabs" aria-label="API management sections">
+      ${API_WORKSPACE_TABS.map(([id, label]) => `<a class="api-tab${id === tab ? ' active' : ''}" href="#/api?tab=${id}"${id === tab ? ' aria-current="page"' : ''}>${label}</a>`).join('')}
+    </nav>
+    <div class="api-workspace">${renderApiWorkspaceTab(tab, baseUrl, params, telemetrySettings)}</div>`;
+  if (tab === 'explorer') bindApiExplorer();
+  if (tab === 'overview') await loadApiOverview(routeHash);
+  if (tab === 'analytics') {
+    view.onchange = (event) => {
+      if (event.target.id !== 'apiAnalyticsDays') return;
+      location.hash = `#/api?tab=analytics&days=${encodeURIComponent(event.target.value)}`;
+    };
+    const requestedDays = Number(params.get('days'));
+    const periods = [1, ...telemetrySettings.retentionOptions.filter((days) => days <= telemetrySettings.retentionDays)];
+    const defaultDays = Math.min(7, telemetrySettings.retentionDays);
+    await loadApiAnalytics(periods.includes(requestedDays) ? requestedDays : defaultDays, routeHash);
+  }
+  if (tab === 'activity') {
+    bindApiActivity();
+    await loadApiActivity(params, routeHash);
+  }
+  if (tab === 'settings') bindApiRetentionSettings(telemetrySettings);
+}
+
+function renderApiWorkspaceTab(tab, baseUrl, params, telemetrySettings) {
+  if (tab === 'overview') return renderApiOverview(baseUrl);
+  if (tab === 'explorer') return renderApiExplorer();
+  if (tab === 'docs') return renderApiDocumentation(baseUrl);
+  if (tab === 'analytics') return renderApiAnalytics(params, telemetrySettings);
+  if (tab === 'activity') return renderApiActivity(params, telemetrySettings.retentionDays);
+  return renderApiSettings(baseUrl, telemetrySettings);
+}
+
+function renderApiOverview(baseUrl) {
+  return `
+    <section class="api-hero card">
+      <div class="api-hero-copy">
+        <span class="api-kicker">MAKI DEVELOPER API · VERSION 1</span>
+        <h2>Connect your systems to the court</h2>
+        <p>Use scoped Bearer tokens to read court and booking data or check customers in. Access is enforced by the API, not this dashboard.</p>
+        <div class="api-actions">
+          <a class="btn primary" href="#/tokens">Create or manage a token</a>
+          <a class="btn" href="#/api?tab=docs">Read the documentation</a>
+        </div>
+      </div>
+      <div class="api-hero-code">
+        <span>BASE URL</span><code>${esc(baseUrl)}</code>
+        <span>AUTHENTICATION</span><code>Authorization: Bearer &lt;token&gt;</code>
+      </div>
+    </section>
+    <section class="api-stat-grid" aria-label="API overview">
+      <article class="card api-stat"><span>API version</span><strong>v1</strong><small>Stable versioned route</small></article>
+      <article class="card api-stat"><span>Available endpoints</span><strong>${API_ENDPOINTS.length}</strong><small>Documented from the current backend</small></article>
+      <article class="card api-stat"><span>Authentication</span><strong>Bearer</strong><small>Scoped API tokens</small></article>
+      <article class="card api-stat"><span>Requests · 7 days</span><strong id="apiOverviewRequestCount">—</strong><small id="apiOverviewRequestNote">Loading real request telemetry</small></article>
+    </section>
+    <section class="api-overview-grid">
+      <article class="card api-panel">
+        <div class="api-panel-head"><div><h2>Usage trends</h2><p>Request volume and outcomes over time</p></div><span class="pill s-confirmed">Live telemetry</span></div>
+        <div id="apiOverviewTrend"><div class="api-empty"><span class="api-empty-mark" aria-hidden="true">…</span><b>Loading request trends</b><p>Showing only recorded API requests.</p></div></div>
+      </article>
+      <article class="card api-panel">
+        <div class="api-panel-head"><div><h2>Recent API activity</h2><p>Requests made with API tokens</p></div><a href="#/api?tab=activity">View activity</a></div>
+        <div id="apiOverviewActivity"><div class="api-empty api-empty-compact"><b>Loading recent API activity</b></div></div>
+      </article>
+    </section>
+    <section class="api-quick-grid">
+      <a class="card api-quick" href="#/api?tab=explorer"><span class="api-quick-icon" aria-hidden="true">&gt;_</span><span><b>Explore the API</b><small>Build a request using an existing v1 endpoint</small></span><span class="api-arrow" aria-hidden="true">→</span></a>
+      <a class="card api-quick" href="#/tokens"><span class="api-quick-icon" aria-hidden="true">•••</span><span><b>Manage tokens</b><small>Create, review and revoke credentials</small></span><span class="api-arrow" aria-hidden="true">→</span></a>
+    </section>`;
+}
+
+function renderApiExplorer() {
+  return `
+    <div class="api-notice" role="status"><b>Safe request builder</b><span>Requests go only to this app's same-origin /api/v1 endpoints. Your token is used in memory for this page only and is never saved.</span></div>
+    <div class="api-explorer-grid">
+      <section class="card api-panel">
+        <div class="api-panel-head"><div><h2>Request builder</h2><p>Choose an implemented API v1 route</p></div><span class="pill s-confirmed">Live</span></div>
+        <form class="api-form" id="apiExplorerForm" autocomplete="off">
+          <label class="f" for="apiExplorerRoute">Endpoint<select id="apiExplorerRoute" name="route">${API_EXPLORER_ROUTES.map((item) => `<option value="${item.id}">${esc(item.label)}</option>`).join('')}</select></label>
+          <div id="apiExplorerFields">${renderApiExplorerFields('me')}</div>
+          <label class="f" for="apiExplorerToken">Bearer token<input id="apiExplorerToken" name="token" type="password" required maxlength="200" placeholder="Paste an API token" autocomplete="off" autocapitalize="off" spellcheck="false" /></label>
+          <p class="api-token-hint">The request counts toward this token's rate limit. The token is not stored or included in request history.</p>
+          <div class="api-key-validation is-idle" id="apiKeyValidation" role="status" aria-live="polite">
+            <b>Key validation</b><span>Choose GET /me and send your token to check its status and permissions.</span>
+          </div>
+          <button class="btn primary" type="submit" id="apiExplorerSend">Send request</button>
+        </form>
+      </section>
+      <section class="card api-panel api-response">
+        <div class="api-panel-head"><div><h2>Response</h2><p>Status, duration and response body</p></div><span class="pill" id="apiResponseBadge">No request</span></div>
+        <div class="api-empty" id="apiResponseEmpty"><b>Nothing sent</b><p>Choose an endpoint and send a request to see its response here.</p></div>
+        <pre class="api-code api-response-body" id="apiResponseBody" aria-live="polite" hidden></pre>
+        <div class="api-response-meta"><span>Status <b id="apiResponseStatus">—</b></span><span>Duration <b id="apiResponseDuration">—</b></span></div>
+      </section>
+    </div>
+    <section class="card api-panel api-history-preview">
+      <div class="api-panel-head"><div><h2>Request history</h2><p>In-memory only; paths omit query values and request/response data.</p></div><button class="btn small" type="button" id="apiHistoryClear">Clear history</button></div>
+      <div id="apiHistoryList" class="api-history-list"><div class="api-empty api-empty-compact"><b>No requests yet</b><p>Requests made in this page will appear here until you leave the Explorer.</p></div></div>
+    </section>`;
+}
+
+const API_EXPLORER_ROUTES = [
+  { id: 'me', method: 'GET', path: '/me', label: 'GET /me' },
+  { id: 'courts', method: 'GET', path: '/courts', label: 'GET /courts' },
+  { id: 'availability', method: 'GET', path: '/courts/:id/availability', label: 'GET /courts/:id/availability' },
+  { id: 'bookings', method: 'GET', path: '/bookings', label: 'GET /bookings' },
+  { id: 'booking', method: 'GET', path: '/bookings/:reference', label: 'GET /bookings/:reference' },
+  { id: 'checkin', method: 'POST', path: '/check-ins', label: 'POST /check-ins' },
+];
+
+function renderApiExplorerFields(routeId) {
+  if (routeId === 'availability') return `
+    <label class="f" for="apiExplorerCourtId">Court ID<input id="apiExplorerCourtId" data-api-param="courtId" required maxlength="24" pattern="[a-fA-F0-9]{24}" placeholder="24-character court ID" /></label>
+    <label class="f" for="apiExplorerDate">Date<input id="apiExplorerDate" data-api-param="date" type="date" value="${todayStr()}" required /></label>`;
+  if (routeId === 'bookings') return `
+    <div class="api-fields-grid">
+      <label class="f" for="apiExplorerFrom">From<input id="apiExplorerFrom" data-api-param="from" type="date" value="${todayStr()}" /></label>
+      <label class="f" for="apiExplorerTo">To<input id="apiExplorerTo" data-api-param="to" type="date" value="${todayStr()}" /></label>
+    </div>
+    <div class="api-fields-grid">
+      <label class="f" for="apiExplorerStatus">Status<select id="apiExplorerStatus" data-api-param="status"><option value="">Any status</option><option>pending</option><option>confirmed</option><option>completed</option><option>cancelled</option><option>rejected</option></select></label>
+      <label class="f" for="apiExplorerCourt">Court ID<input id="apiExplorerCourt" data-api-param="court" maxlength="24" pattern="[a-fA-F0-9]{24}" placeholder="Optional" /></label>
+    </div>
+    <div class="api-fields-grid">
+      <label class="f" for="apiExplorerPage">Page<input id="apiExplorerPage" data-api-param="page" type="number" min="1" step="1" value="1" /></label>
+      <label class="f" for="apiExplorerLimit">Page size<input id="apiExplorerLimit" data-api-param="limit" type="number" min="1" max="100" step="1" value="50" /></label>
+    </div>`;
+  if (routeId === 'booking') return `
+    <label class="f" for="apiExplorerReference">Booking reference<input id="apiExplorerReference" data-api-param="reference" required maxlength="40" placeholder="MKI-…" /></label>`;
+  if (routeId === 'checkin') return `
+    <label class="f" for="apiExplorerCode">Booking reference or QR code<input id="apiExplorerCode" data-api-param="code" required maxlength="300" placeholder="MKI-… or check-in QR code" /></label>
+    <p class="api-explorer-warning">Sending this request checks the booking in. You will be asked to confirm before it is sent.</p>`;
+  return '';
+}
+
+function apiExplorerTarget(path) {
+  const root = String(window.API_ROOT || '/api').trim().replace(/\/+$/, '');
+  const base = new URL(`${root}/v1/`, location.href);
+  if (base.origin !== location.origin) throw new Error('The API Explorer is available only when the API is served from this same origin.');
+  const target = new URL(String(path).replace(/^\/+/, ''), base);
+  if (target.origin !== location.origin || !target.pathname.startsWith(base.pathname)) {
+    throw new Error('This API path is outside the configured same-origin API.');
+  }
+  return target;
+}
+
+function buildApiExplorerRequest(form, routeId) {
+  const route = API_EXPLORER_ROUTES.find((item) => item.id === routeId);
+  if (!route) throw new Error('Choose a supported API endpoint.');
+  const value = (name) => {
+    const field = form.querySelector(`[data-api-param="${name}"]`);
+    return field ? field.value.trim() : '';
+  };
+  let path = route.path;
+  const query = {};
+  let body;
+  if (routeId === 'availability') {
+    const courtId = value('courtId');
+    if (!/^[a-f\d]{24}$/i.test(courtId)) throw new Error('Enter a valid 24-character court ID.');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(value('date'))) throw new Error('Choose a valid date.');
+    path = `/courts/${encodeURIComponent(courtId)}/availability`;
+    query.date = value('date');
+  } else if (routeId === 'bookings') {
+    const from = value('from');
+    const to = value('to');
+    if (from && !/^\d{4}-\d{2}-\d{2}$/.test(from)) throw new Error('Choose a valid start date.');
+    if (to && !/^\d{4}-\d{2}-\d{2}$/.test(to)) throw new Error('Choose a valid end date.');
+    const court = value('court');
+    if (court && !/^[a-f\d]{24}$/i.test(court)) throw new Error('Enter a valid 24-character court ID or leave it blank.');
+    ['from', 'to', 'status', 'court', 'page', 'limit'].forEach((key) => { if (value(key)) query[key] = value(key); });
+    if (Number(query.page) < 1 || (query.page && !Number.isInteger(Number(query.page)))) throw new Error('Page must be a positive whole number.');
+    if (query.limit && (!Number.isInteger(Number(query.limit)) || Number(query.limit) < 1 || Number(query.limit) > 100)) throw new Error('Page size must be from 1 to 100.');
+  } else if (routeId === 'booking') {
+    const reference = value('reference');
+    if (!reference) throw new Error('Enter a booking reference.');
+    path = `/bookings/${encodeURIComponent(reference)}`;
+  } else if (routeId === 'checkin') {
+    const code = value('code');
+    if (!code) throw new Error('Enter a booking reference or QR code.');
+    body = { code };
+  }
+  const target = apiExplorerTarget(path);
+  Object.entries(query).forEach(([key, val]) => target.searchParams.set(key, val));
+  return { route, target, body };
+}
+
+function bindApiExplorer() {
+  const form = $('#apiExplorerForm', view);
+  if (!form) return;
+  const routeSelect = $('#apiExplorerRoute', form);
+  const fields = $('#apiExplorerFields', form);
+  const history = [];
+  routeSelect.addEventListener('change', () => { fields.innerHTML = renderApiExplorerFields(routeSelect.value); });
+  $('#apiHistoryClear', view).addEventListener('click', () => {
+    history.length = 0;
+    renderApiExplorerHistory(history);
+  });
+  view.onsubmit = async (event) => {
+    if (event.target !== form) return;
+    event.preventDefault();
+    const token = $('#apiExplorerToken', form).value.trim();
+    if (!token) return $('#apiExplorerToken', form).focus();
+    let requestInfo;
+    try { requestInfo = buildApiExplorerRequest(form, routeSelect.value); } catch (err) {
+      return showApiExplorerResponse({ status: 'Not sent', duration: '—', body: err.message, error: true });
+    }
+    if (requestInfo.route.method === 'POST'
+      && !window.confirm('This request will check the booking in and update its status. Continue?')) return;
+    const send = $('#apiExplorerSend', form);
+    send.disabled = true;
+    send.classList.add('is-busy');
+    const started = performance.now();
+    try {
+      const response = await fetch(requestInfo.target.toString(), {
+        method: requestInfo.route.method,
+        headers: {
+          Accept: 'application/json',
+          Authorization: `Bearer ${token}`,
+          ...(requestInfo.body ? { 'Content-Type': 'application/json' } : {}),
+        },
+        body: requestInfo.body ? JSON.stringify(requestInfo.body) : undefined,
+        cache: 'no-store',
+        credentials: 'omit',
+        redirect: 'error',
+        referrerPolicy: 'no-referrer',
+      });
+      const raw = await response.text();
+      if (!form.isConnected) return;
+      let output = raw;
+      let payload = null;
+      try {
+        payload = JSON.parse(raw);
+        output = JSON.stringify(payload, null, 2);
+      } catch (err) { /* show a non-JSON response as text */ }
+      const duration = Math.round(performance.now() - started);
+      showApiKeyValidation(response.status, payload);
+      showApiExplorerResponse({ status: String(response.status), duration: `${duration} ms`, body: output || '(empty response)', error: !response.ok });
+      addApiExplorerHistory(history, requestInfo.route, response.status, duration);
+    } catch (err) {
+      if (!form.isConnected) return;
+      const duration = Math.round(performance.now() - started);
+      const reason = err && typeof err.message === 'string' ? err.message : 'The request could not be completed.';
+      showApiKeyValidation('Network error');
+      showApiExplorerResponse({ status: 'Network error', duration: `${duration} ms`, body: `${reason} Check the same-origin API configuration and try again.`, error: true });
+      addApiExplorerHistory(history, requestInfo.route, null, duration);
+    } finally {
+      if (form.isConnected) {
+        send.disabled = false;
+        send.classList.remove('is-busy');
+      }
+    }
+  };
+}
+
+function showApiKeyValidation(status, payload = null) {
+  const node = $('#apiKeyValidation', view);
+  if (!node) return;
+  const code = payload && payload.code;
+  let state = 'is-valid';
+  let message = `The API key is valid. The request returned ${status}.`;
+  if (code === 'TOKEN_MISSING') {
+    state = 'is-invalid';
+    message = 'No API key was received. Enter a token and try again.';
+  } else if (code === 'TOKEN_INVALID') {
+    state = 'is-invalid';
+    message = 'Invalid API key. It was not found or its record is not valid.';
+  } else if (code === 'TOKEN_EXPIRED') {
+    state = 'is-invalid';
+    message = 'Expired API key. Create a new key to restore access.';
+  } else if (code === 'TOKEN_REVOKED') {
+    state = 'is-invalid';
+    message = 'Revoked API key. Create a new key to restore access.';
+  } else if (code === 'TOKEN_SCOPE') {
+    state = 'is-warning';
+    message = 'Valid API key, but it does not have permission for this endpoint.';
+  } else if (Number(status) === 429 && payload && payload.limit === 'token') {
+    state = 'is-warning';
+    message = `Valid API key, but its rate limit has been reached. Try again in ${payload.retryAfter ? `${payload.retryAfter} seconds` : 'a short while'}.`;
+  } else if (Number(status) === 429) {
+    state = 'is-warning';
+    message = 'The server rate limit was reached; this response does not determine the API key status.';
+  } else if (status === 'Network error') {
+    state = 'is-warning';
+    message = 'Could not reach the API, so the key status was not checked.';
+  }
+  node.className = `api-key-validation ${state}`;
+  node.innerHTML = `<b>Key validation</b><span>${esc(message)}</span>`;
+}
+
+function showApiExplorerResponse({ status, duration, body, error = false }) {
+  const empty = $('#apiResponseEmpty', view);
+  const output = $('#apiResponseBody', view);
+  const statusNode = $('#apiResponseStatus', view);
+  const durationNode = $('#apiResponseDuration', view);
+  const badge = $('#apiResponseBadge', view);
+  if (!empty || !output || !statusNode || !durationNode || !badge) return;
+  empty.hidden = true;
+  output.hidden = false;
+  output.textContent = body;
+  statusNode.textContent = status;
+  statusNode.className = error ? 'api-response-error' : 'api-response-ok';
+  durationNode.textContent = duration;
+  badge.textContent = status;
+  badge.className = `pill ${error ? 's-rejected' : 's-confirmed'}`;
+}
+
+function addApiExplorerHistory(history, route, status, duration) {
+  history.unshift({ method: route.method, path: route.path, status, duration, time: new Date() });
+  history.length = Math.min(history.length, 10);
+  renderApiExplorerHistory(history);
+}
+
+function renderApiExplorerHistory(history) {
+  const list = $('#apiHistoryList', view);
+  if (!list) return;
+  if (!history.length) {
+    list.innerHTML = '<div class="api-empty api-empty-compact"><b>No requests yet</b><p>Requests made in this page will appear here until you leave the Explorer.</p></div>';
+    return;
+  }
+  list.innerHTML = history.map((item) => `
+    <div class="api-history-row">
+      <code class="api-method ${item.method === 'POST' ? 'post' : ''}">${esc(item.method)}</code>
+      <code class="api-history-path">${esc(item.path)}</code>
+      <span class="${item.status === null || item.status >= 400 ? 'api-response-error' : 'api-response-ok'}">${item.status === null ? 'Network error' : esc(item.status)}</span>
+      <span>${esc(item.duration)} ms</span>
+      <time>${esc(fmtStamp(item.time))}</time>
+    </div>`).join('');
+}
+
+function renderApiDocumentation(baseUrl) {
+  const curl = `curl "${baseUrl}/me" \\\n  -H "Authorization: Bearer <YOUR_API_TOKEN>"`;
+  return `
+    <section class="card api-doc-banner">
+      <div><span class="api-kicker">API V1</span><h2>Build against the live MAKI API</h2><p>All endpoints return JSON. The Explorer sends only to this app's same-origin API routes.</p></div>
+      <div class="api-base"><span>BASE URL</span><code>${esc(baseUrl)}</code></div>
+    </section>
+    <section class="api-doc-grid">
+      <article class="card api-panel">
+        <div class="api-panel-head"><div><h2>Authentication</h2><p>Use an API token from Security → API tokens.</p></div></div>
+        <p>Send the token in the HTTP <code>Authorization</code> header. Never put it in a URL or share it publicly.</p>
+        <pre class="api-code">${esc(curl)}</pre>
+        <p class="api-doc-note">A token is shown only once when created. If it is lost, revoke it and create another.</p>
+      </article>
+      <article class="card api-panel">
+        <div class="api-panel-head"><div><h2>Available scopes</h2><p>Permissions are checked on the server.</p></div></div>
+        <ul class="api-scope-list">
+          <li><code>courts:read</code><span>Courts and availability</span></li>
+          <li><code>bookings:read</code><span>Booking records</span></li>
+          <li><code>customers:read</code><span>Customer email/mobile in bookings; requires bookings:read</span></li>
+          <li><code>checkins:write</code><span>Check in a confirmed booking</span></li>
+        </ul>
+      </article>
+    </section>
+    <section class="card api-panel">
+      <div class="api-panel-head"><div><h2>Endpoints</h2><p>Only routes currently implemented under /api/v1 are listed.</p></div></div>
+      <div class="tablewrap"><table class="api-endpoint-table">
+        <thead><tr><th>Method and path</th><th>Required scope</th><th>Purpose</th></tr></thead>
+        <tbody>${API_ENDPOINTS.map((item) => `<tr><td><code><span class="api-method ${item.method === 'POST' ? 'post' : ''}">${item.method}</span> ${esc(item.path)}</code></td><td><code>${esc(item.scope)}</code></td><td>${esc(item.summary)}</td></tr>`).join('')}</tbody>
+      </table></div>
+    </section>
+    <section class="api-doc-grid">
+      <article class="card api-panel">
+        <div class="api-panel-head"><div><h2>Booking list parameters</h2><p>For <code>GET /bookings</code></p></div></div>
+        <dl class="api-params">
+          <dt>from, to</dt><dd>Dates in <code>YYYY-MM-DD</code>; the range is at most 62 days.</dd>
+          <dt>status</dt><dd>One or more of pending, confirmed, completed, cancelled, rejected.</dd>
+          <dt>court</dt><dd>Court ID from <code>GET /courts</code>.</dd>
+          <dt>page, limit</dt><dd>Page starts at 1; page size is capped at 100.</dd>
+          <dt>date</dt><dd>For availability; <code>YYYY-MM-DD</code>, defaults to today.</dd>
+        </dl>
+      </article>
+      <article class="card api-panel">
+        <div class="api-panel-head"><div><h2>Responses and errors</h2><p>Check both the HTTP status and JSON body.</p></div></div>
+        <ul class="api-error-list">
+          <li><code>401</code><span>Missing, invalid, expired or revoked token.</span></li>
+          <li><code>403</code><span>The token does not have the required scope.</span></li>
+          <li><code>400</code><span>Invalid date, status, or request body.</span></li>
+          <li><code>404</code><span>Unknown endpoint, court, or booking reference.</span></li>
+          <li><code>409</code><span>Check-in is not allowed or was already completed.</span></li>
+          <li><code>429</code><span>Rate limit reached; check <code>Retry-After</code>.</span></li>
+        </ul>
+        <pre class="api-code">${esc('{ "success": false, "code": "TOKEN_SCOPE", "message": "..." }')}</pre>
+      </article>
+    </section>`;
+}
+
+function renderApiAnalytics(params, telemetrySettings) {
+  const requestedDays = Number(params.get('days'));
+  const periods = [1, ...telemetrySettings.retentionOptions.filter((days) => days <= telemetrySettings.retentionDays)];
+  const defaultDays = Math.min(7, telemetrySettings.retentionDays);
+  const days = periods.includes(requestedDays) ? requestedDays : defaultDays;
+  return `
+    <div class="api-analytics-toolbar">
+      <div class="api-notice" role="status"><b>${telemetrySettings.retentionDays}-day retention</b><span>Authenticated requests only. Stores request time, method, normalized endpoint, status and duration; request/response data, query values, tokens and IP addresses are excluded.</span></div>
+      <label class="api-period">Period<select id="apiAnalyticsDays">${periods.map((period) => `<option value="${period}"${days === period ? ' selected' : ''}>${period === 1 ? '24 hours' : `${period} days`}</option>`).join('')}</select></label>
+    </div>
+    <section class="api-stat-grid" id="apiAnalyticsStats" aria-label="API request analytics">
+      <article class="card api-stat"><span>Requests</span><strong id="apiAnalyticsRequests">—</strong><small>In selected period</small></article>
+      <article class="card api-stat"><span>Success rate</span><strong id="apiAnalyticsSuccess">—</strong><small>HTTP 2xx–3xx</small></article>
+      <article class="card api-stat"><span>Average response time</span><strong id="apiAnalyticsDuration">—</strong><small>Milliseconds</small></article>
+      <article class="card api-stat"><span>Most-used endpoint</span><strong class="api-stat-small" id="apiAnalyticsMostUsed">—</strong><small>In selected period</small></article>
+    </section>
+    <section class="api-overview-grid" id="apiAnalyticsResults">
+      <article class="card api-panel"><div class="api-panel-head"><div><h2>Requests over time</h2><p>Daily counts in Manila time</p></div></div><div id="apiAnalyticsDaily"><div class="api-empty api-chart-empty"><b>Loading</b></div></div></article>
+      <article class="card api-panel"><div class="api-panel-head"><div><h2>HTTP status distribution</h2><p>Responses by status code</p></div></div><div id="apiAnalyticsStatuses"><div class="api-empty api-chart-empty"><b>Loading</b></div></div></article>
+      <article class="card api-panel" id="apiAnalyticsEndpoints"><div class="api-panel-head"><div><h2>Endpoint usage</h2><p>Requests by normalized route</p></div></div><div class="api-empty api-empty-compact"><b>Loading</b></div></article>
+    </section>`;
+}
+
+function renderApiActivity(params, retentionDays) {
+  const from = params.has('from') ? params.get('from') : addDays(todayStr(), -Math.min(7, retentionDays) + 1);
+  const to = params.has('to') ? params.get('to') : todayStr();
+  const method = params.get('method') || '';
+  const status = params.get('status') || '';
+  const search = params.get('q') || '';
+  return `
+    <div class="api-notice" role="status"><b>${retentionDays}-day metadata retention</b><span>Authenticated requests only. Only timestamp, method, normalized endpoint, status and duration are stored; no token, query, body, response or IP data is logged.</span></div>
+    <section class="card api-panel">
+      <div class="api-panel-head"><div><h2>API activity</h2><p id="apiActivitySummary">Loading recent authenticated API requests</p></div></div>
+      <form class="api-filter-preview" id="apiActivityFilters" aria-label="API activity filters">
+        <input type="search" name="q" value="${esc(search)}" placeholder="Search endpoint" aria-label="Search endpoint" maxlength="80" />
+        <select name="method" aria-label="Filter by method">
+          <option value="">Any method</option><option value="GET"${method === 'GET' ? ' selected' : ''}>GET</option><option value="POST"${method === 'POST' ? ' selected' : ''}>POST</option><option value="OTHER"${method === 'OTHER' ? ' selected' : ''}>Other</option>
+        </select>
+        <select name="status" aria-label="Filter by status">
+          <option value="">Any status</option><option value="success"${status === 'success' ? ' selected' : ''}>Successful</option><option value="client_error"${status === 'client_error' ? ' selected' : ''}>4xx errors</option><option value="server_error"${status === 'server_error' ? ' selected' : ''}>5xx errors</option>
+        </select>
+        <label class="api-date-filter">From<input type="date" name="from" value="${esc(from)}" min="${addDays(todayStr(), -retentionDays + 1)}" max="${todayStr()}" /></label>
+        <label class="api-date-filter">To<input type="date" name="to" value="${esc(to)}" min="${addDays(todayStr(), -retentionDays + 1)}" max="${todayStr()}" /></label>
+        <button class="btn small" type="submit">Apply</button><a class="btn small" href="#/api?tab=activity">Clear</a>
+      </form>
+      <div class="tablewrap"><table class="api-activity-table">
+        <thead><tr><th>Time</th><th>Method</th><th>Endpoint</th><th>Status</th><th>Duration</th></tr></thead>
+        <tbody id="apiActivityRows"><tr><td colspan="5"><div class="api-empty api-empty-compact"><b>Loading activity</b></div></td></tr></tbody>
+      </table></div>
+      <div class="api-activity-pager" id="apiActivityPager"></div>
+    </section>`;
+}
+
+function apiTelemetryBars(items, labelKey, countKey) {
+  if (!items.length) return '<div class="api-empty api-empty-compact"><b>No recorded requests</b><p>There is no API telemetry in this period yet.</p></div>';
+  const max = Math.max(1, ...items.map((item) => Number(item[countKey]) || 0));
+  return `<div class="api-telemetry-bars">${items.map((item) => {
+    const count = Number(item[countKey]) || 0;
+    const width = Math.min(100, Math.round((count / max) * 100));
+    return `<div class="api-telemetry-row"><span>${esc(item[labelKey])}</span><div class="api-telemetry-track"><i style="width:${width}%"></i></div><b>${count.toLocaleString()}</b></div>`;
+  }).join('')}</div>`;
+}
+
+async function loadApiOverview(routeHash) {
+  const [analytics, activity] = await Promise.all([
+    api('/api-requests/analytics?days=7'),
+    api('/api-requests/activity?limit=5'),
+  ]);
+  if (location.hash !== routeHash) return;
+  $('#apiOverviewRequestCount').textContent = analytics.metrics.requests.toLocaleString();
+  $('#apiOverviewRequestNote').textContent = `${analytics.metrics.successRate}% success · ${analytics.retentionDays}-day retention`;
+  $('#apiOverviewTrend').innerHTML = apiTelemetryBars(analytics.daily, 'date', 'requests');
+  $('#apiOverviewActivity').innerHTML = activity.requests.length
+    ? `<div class="api-recent-list">${activity.requests.map((item) => `
+      <div class="api-recent-row"><code class="api-method ${item.method === 'POST' ? 'post' : ''}">${esc(item.method)}</code>
+      <code>${esc(item.endpoint)}</code><span class="${item.statusCode >= 400 ? 'api-response-error' : 'api-response-ok'}">${esc(item.statusCode)}</span>
+      <time>${esc(fmtStamp(item.createdAt))}</time></div>`).join('')}</div>`
+    : '<div class="api-empty api-empty-compact"><b>No API requests recorded yet</b><p>Authenticated requests will appear here.</p></div>';
+}
+
+async function loadApiAnalytics(days, routeHash) {
+  const data = await api(`/api-requests/analytics?days=${encodeURIComponent(days)}`);
+  if (location.hash !== routeHash) return;
+  $('#apiAnalyticsRequests').textContent = data.metrics.requests.toLocaleString();
+  $('#apiAnalyticsSuccess').textContent = `${data.metrics.successRate}%`;
+  $('#apiAnalyticsDuration').textContent = `${data.metrics.averageDurationMs} ms`;
+  $('#apiAnalyticsMostUsed').textContent = data.metrics.mostUsedEndpoint || '—';
+  $('#apiAnalyticsDaily').innerHTML = apiTelemetryBars(data.daily, 'date', 'requests');
+  $('#apiAnalyticsStatuses').innerHTML = apiTelemetryBars(
+    data.statuses.map((item) => ({ status: String(item.statusCode), requests: item.requests })),
+    'status',
+    'requests'
+  );
+  const endpointPanel = document.createElement('article');
+  endpointPanel.className = 'card api-panel';
+  endpointPanel.innerHTML = `<div class="api-panel-head"><div><h2>Endpoint usage</h2><p>Requests by normalized route</p></div></div>${apiTelemetryBars(data.endpoints.map((item) => ({ endpoint: item.endpoint, requests: item.requests })), 'endpoint', 'requests')}`;
+  const oldEndpointPanel = $('#apiAnalyticsEndpoints');
+  if (oldEndpointPanel) oldEndpointPanel.remove();
+  endpointPanel.id = 'apiAnalyticsEndpoints';
+  $('#apiAnalyticsResults').appendChild(endpointPanel);
+}
+
+function bindApiActivity() {
+  view.onsubmit = (event) => {
+    const form = event.target;
+    if (form.id !== 'apiActivityFilters') return;
+    event.preventDefault();
+    const query = new URLSearchParams(new FormData(form));
+    query.set('tab', 'activity');
+    location.hash = `#/api?${query}`;
+  };
+  view.onclick = (event) => {
+    const button = event.target.closest('[data-api-page]');
+    if (!button) return;
+    const form = $('#apiActivityFilters', view);
+    const query = new URLSearchParams(new FormData(form));
+    query.set('tab', 'activity');
+    query.set('page', button.dataset.apiPage);
+    location.hash = `#/api?${query}`;
+  };
+}
+
+async function loadApiActivity(params, routeHash) {
+  const query = new URLSearchParams();
+  ['from', 'to', 'q', 'method', 'status', 'page'].forEach((key) => {
+    const value = params.get(key);
+    if (value) query.set(key, value);
+  });
+  query.set('limit', '25');
+  const data = await api(`/api-requests/activity?${query}`);
+  if (location.hash !== routeHash) return;
+  $('#apiActivitySummary').textContent = `${data.total.toLocaleString()} request${data.total === 1 ? '' : 's'} · Page ${data.page} of ${data.pages}`;
+  $('#apiActivityRows').innerHTML = data.requests.length ? data.requests.map((item) => `
+    <tr>
+      <td class="nowrap">${esc(fmtStamp(item.createdAt))}</td>
+      <td><span class="api-method ${item.method === 'POST' ? 'post' : ''}">${esc(item.method)}</span></td>
+      <td><code>${esc(item.endpoint)}</code></td>
+      <td><span class="pill ${item.statusCode >= 400 ? 's-rejected' : 's-confirmed'}">${esc(item.statusCode)}</span></td>
+      <td>${esc(item.durationMs)} ms</td>
+    </tr>`).join('') : '<tr><td colspan="5"><div class="api-empty api-empty-compact"><b>No requests found</b><p>Try changing the filters or date range.</p></div></td></tr>';
+  const page = data.page;
+  const pages = data.pages;
+  $('#apiActivityPager').innerHTML = `
+    <button class="btn small" type="button" data-api-page="${Math.max(1, page - 1)}"${page <= 1 ? ' disabled' : ''}>Previous</button>
+    <span>Page ${page} of ${pages}</span>
+    <button class="btn small" type="button" data-api-page="${Math.min(pages, page + 1)}"${page >= pages ? ' disabled' : ''}>Next</button>`;
+}
+
+function renderApiSettings(baseUrl, telemetrySettings) {
+  const selectedRetention = telemetrySettings.retentionDays;
+  return `
+    <section class="api-settings-grid">
+      <article class="card api-panel"><span class="api-setting-label">API BASE URL</span><h2 class="api-setting-value">${esc(baseUrl)}</h2><p>Derived from the current app origin and API root.</p></article>
+      <article class="card api-panel"><span class="api-setting-label">API VERSION</span><h2 class="api-setting-value">v1</h2><p>Versioned routes are served under <code>/api/v1</code>.</p></article>
+      <article class="card api-panel"><span class="api-setting-label">AUTHENTICATION</span><h2 class="api-setting-value">Bearer token</h2><p>Send tokens in the <code>Authorization</code> header; the server enforces each token's scopes.</p></article>
+      <article class="card api-panel"><span class="api-setting-label">RATE LIMITS</span><h2 class="api-setting-value">Server enforced</h2><p>Global and per-token limits are applied by the backend. Secret environment values are not displayed here.</p></article>
+    </section>
+    <form class="card api-panel api-retention-form" id="apiRetentionForm" data-write-ts="${esc(telemetrySettings.writeTS || '')}">
+      <div class="api-panel-head"><div><h2>API telemetry retention</h2><p>Request metadata is automatically deleted when its retention period ends.</p></div></div>
+      <label class="f" for="apiRetentionDays">Keep request metadata for
+        <select id="apiRetentionDays" name="retentionDays">${telemetrySettings.retentionOptions.map((days) => `<option value="${days}"${selectedRetention === days ? ' selected' : ''}>${days} days</option>`).join('')}</select>
+      </label>
+      <p class="api-retention-warning">Changing this updates expiry for existing records too. Shorter retention may permanently delete activity.</p>
+      <button class="btn primary" type="submit" id="apiRetentionSave">Save retention</button>
+      <p class="api-retention-message" id="apiRetentionMessage" role="status" aria-live="polite"></p>
+    </form>
+    <section class="card api-panel">
+      <div class="api-panel-head"><div><h2>Security checklist</h2><p>Keep API credentials out of URLs, source code and shared screenshots.</p></div></div>
+      <ul class="api-security-list">
+        <li>Give each connected system its own token and only the scopes it needs.</li>
+        <li>Copy a new token once and store it in that system's secret manager.</li>
+        <li>Revoke a token immediately if it is lost or no longer needed.</li>
+        <li>Use HTTPS when calling the API from outside the facility network.</li>
+      </ul>
+      <a class="btn" href="#/tokens">Open API token management</a>
+    </section>`;
+}
+
+function bindApiRetentionSettings(telemetrySettings) {
+  const form = $('#apiRetentionForm', view);
+  if (!form) return;
+  view.onsubmit = async (event) => {
+    if (event.target !== form) return;
+    event.preventDefault();
+    const retentionDays = Number($('#apiRetentionDays', form).value);
+    if (retentionDays < telemetrySettings.retentionDays
+      && !window.confirm(`Shortening retention to ${retentionDays} days may permanently delete older API activity. Continue?`)) return;
+    const button = $('#apiRetentionSave', form);
+    const message = $('#apiRetentionMessage', form);
+    button.disabled = true;
+    button.classList.add('is-busy');
+    message.textContent = '';
+    message.classList.remove('error');
+    try {
+      const saved = await api('/api-requests/settings', {
+        method: 'PUT',
+        body: { retentionDays },
+        version: form.dataset.writeTs,
+      });
+      telemetrySettings.retentionDays = saved.retentionDays;
+      form.dataset.writeTs = saved.writeTS || '';
+      $('#apiRetentionDays', form).value = String(saved.retentionDays);
+      message.textContent = `Saved. API request metadata will be retained for ${saved.retentionDays} days.`;
+      toast('API telemetry retention saved.');
+    } catch (err) {
+      message.textContent = err.message;
+      message.classList.add('error');
+    } finally {
+      button.disabled = false;
+      button.classList.remove('is-busy');
+    }
+  };
+}
+
+/* =====================================================================
    API tokens: another system (a spreadsheet, a door panel at the courts, your own app) uses /api/v1 with a token
    instead of a password. The settings are checked before anything is saved, making one takes the PIN and a
    one-time code, and the token is shown once.
    ===================================================================== */
-const TOKEN_STATUS = { active: ['s-confirmed', 'Active'], expired: ['s-rejected', 'Expired'], revoked: ['s-cancelled', 'Revoked'] };
+const TOKEN_STATUS = {
+  active: ['s-confirmed', 'Active'],
+  invalid: ['s-rejected', 'Invalid'],
+  expired: ['s-rejected', 'Expired'],
+  revoked: ['s-cancelled', 'Revoked'],
+};
 
 async function renderApiTokens() {
   const d = await api('/api-tokens');
@@ -2448,26 +3322,47 @@ async function renderApiTokens() {
   const active = d.tokens.filter((t) => t.status === 'active').length;
   view.innerHTML = `
     <div class="card"><div class="tablewrap"><table class="tk-table">
-      <thead><tr><th>Token</th><th>May</th><th>Rate limit</th><th>Status</th><th>Last used</th><th>Made by</th><th></th></tr></thead>
+      <thead><tr><th>Token</th><th>May</th><th>Rate limit usage</th><th>Status</th><th>Last used</th><th>Made by</th><th></th></tr></thead>
       <tbody>${d.tokens.length ? d.tokens.map((t) => {
         const [cls, label] = TOKEN_STATUS[t.status];
         const when = t.status === 'revoked' ? `${esc(fmtStamp(t.revokedAt))}${t.revokedByName ? ` by ${esc(t.revokedByName)}` : ''}`
           : t.expiresAt ? `${t.status === 'expired' ? 'expired' : 'expires'} ${esc(fmtDate(t.expiresAt))}` : 'never expires';
+        const usage = t.usage || {};
+        const used = Math.max(0, Number(usage.used) || 0);
+        const remaining = Math.max(0, Number(usage.remaining) || 0);
+        const percentage = Math.min(100, Math.max(0, Number(usage.percentage) || 0));
+        const usageState = percentage >= 100 ? 'Limit reached' : percentage >= 80 ? 'Near limit' : 'Within limit';
+        const usageClass = percentage >= 100 ? 'is-exhausted' : percentage >= 80 ? 'is-near-limit' : '';
         return `<tr class="${t.status === 'active' ? '' : 'tk-off'}">
           <td><b>${esc(t.name)}</b><span class="sub"><code>${esc(t.prefix)}…</code></span></td>
           <td>${t.scopes.map((s) => `<span class="pill tk-scope">${esc(scopeLabel[s] || s)}</span>`).join(' ')}</td>
-          <td>${esc(t.rateLimit.limit)} per ${esc(t.rateLimit.window)}</td>
+          <td class="tk-usage">
+            <div class="tk-usage-line"><b>${esc(used)} / ${esc(t.rateLimit.limit)}</b><span>${esc(percentage)}%</span></div>
+            <progress class="${usageClass}" max="100" value="${percentage}" aria-label="${esc(percentage)} percent of API request limit used"></progress>
+            <span class="sub">${usageState} · ${esc(remaining)} remaining · ${esc(t.rateLimit.limit)} per ${esc(t.rateLimit.window)} · resets ${esc(fmtStamp(usage.resetsAt))}</span>
+          </td>
           <td><span class="pill ${cls}">${label}</span><span class="sub">${when}</span></td>
           <td>${t.lastUsedAt ? `${esc(fmtStamp(t.lastUsedAt))}<span class="sub">${esc(t.lastUsedIp)}</span>` : '<span class="muted">Not used yet</span>'}</td>
           <td>${esc(t.createdByName)}<span class="sub">${esc(fmtDate(t.createdAt))}</span></td>
-          <td class="r">${t.status === 'active' ? `<button type="button" class="btn small danger" data-revoke="${esc(t.id)}">Revoke</button>` : ''}</td>
+          <td class="r">${t.status === 'active' || t.status === 'invalid' ? `<div class="tk-actions">${t.status === 'active' ? `<button type="button" class="btn small" data-rate-limit="${esc(t.id)}">Configure</button><button type="button" class="btn small" data-replace="${esc(t.id)}" title="Make a new token with these settings and revoke this one, in one step">Replace</button>` : ''}<button type="button" class="btn small danger" data-revoke="${esc(t.id)}">Revoke</button></div>` : ''}</td>
         </tr>`;
       }).join('') : emptyRow(7, 'No API tokens yet. Make one so another system can read bookings or check customers in, without a password.')}</tbody>
     </table></div></div>
-    <p class="sub tk-foot">${active} of ${esc(d.maxActive)} tokens in use. A token is shown once, when it is made: only its first characters are kept.</p>
+    <p class="sub tk-foot">${active} of ${esc(d.maxActive)} tokens in use. New tokens default to ${esc(d.defaultRateLimit)} requests per ${esc(d.defaultRateWindow)}. A token is shown once, when it is made: only its first characters are kept.</p>
     <div class="card" style="margin-top:12px;"><div class="pad">${apiHelp(d)}</div></div>`;
   $('#tkNew').onclick = () => newApiToken(d);
   view.onclick = (e) => {
+    const configure = e.target.closest('[data-rate-limit]');
+    if (configure) {
+      configureApiTokenLimit(d.tokens.find((t) => t.id === configure.dataset.rateLimit), d);
+      return;
+    }
+    const replace = e.target.closest('[data-replace]');
+    if (replace) {
+      const t = d.tokens.find((x) => x.id === replace.dataset.replace);
+      if (t && t.status === 'active') newApiToken(d, t);
+      return;
+    }
     const b = e.target.closest('[data-revoke]');
     if (b) revokeApiToken(d.tokens.find((t) => t.id === b.dataset.revoke));
   };
@@ -2490,32 +3385,67 @@ function apiHelp(d) {
         <td>${s ? `<code>${s}</code>` : '<span class="muted">any token</span>'}</td><td>${esc(what)}</td></tr>`).join('')}
     </tbody></table></div>
     <ul class="int-facts" style="margin-top:10px;">
-      <li>Each token has its own rate limit. Every answer carries <code>RateLimit</code> headers; going over gives <code>429</code> with <code>Retry-After</code>.</li>
+      <li>Each token has its own persistent rate limit. The limit, used requests, remaining requests and reset time are shown above. Every protected answer carries <code>RateLimit-Limit</code>, <code>RateLimit-Remaining</code> and <code>RateLimit-Reset</code>; going over gives <code>429</code> with <code>Retry-After</code>.</li>
+      <li>New tokens start at 100 requests per minute. Configure a higher limit for an authorized integration; the app-wide <code>RATE_LIMIT_API</code> setting is the maximum per-key rate.</li>
       <li>Refused: <code>401</code> TOKEN_MISSING, TOKEN_INVALID, TOKEN_REVOKED or TOKEN_EXPIRED; <code>403</code> TOKEN_SCOPE when the token may not do that.</li>
       <li>Bookings look the same as in the Custom API (webhook) events.</li>
     </ul>
     <pre class="wh-code">curl "${esc(d.baseUrl)}/bookings?from=${esc(todayStr())}" \\\n  -H "Authorization: Bearer mkp_…"</pre>`;
 }
 
-function newApiToken(d) {
+/* Quick starts for the New token form: one click fills it in, and everything can still be changed before the check. */
+const TOKEN_PRESETS = [
+  { name: 'Postman testing', hint: 'Try the API from Postman: courts, bookings and check-ins, without customers\' contact details. Expires in 30 days.',
+    scopes: ['courts:read', 'bookings:read', 'checkins:write'], limit: 100, window: 'minute', expires: '30' },
+  { name: 'Door panel', hint: 'A device at the courts that checks customers in, and nothing else. Expires in a year.',
+    scopes: ['checkins:write'], limit: 60, window: 'minute', expires: '365' },
+  { name: 'Bookings sheet', hint: 'A spreadsheet that reads courts and bookings, without customers\' contact details. Expires in 90 days.',
+    scopes: ['courts:read', 'bookings:read'], limit: 300, window: 'hour', expires: '90' },
+];
+const TOKEN_WINDOW_SECONDS = { minute: 60, hour: 3600, day: 86400 };
+
+/**
+ * The New token form, or with `from` (an active token) the Replace form: it starts with that token's settings, and
+ * confirming makes the new token and revokes `from` in one step.
+ */
+function newApiToken(d, from = null) {
   const windows = d.windows.map((w) => [w, `per ${w}`]);
   const expiry = [...d.expiryDays.map((n) => [String(n), n === 365 ? 'In a year' : `In ${n} days`]), ['date', 'On a date…'], ['never', 'Never (not recommended)']];
-  openModal('New API token', `
+  // a preset's name, numbered when an active token already has it ("Door panel 2")
+  const taken = new Set(d.tokens.filter((t) => t.status === 'active' && (!from || t.id !== from.id)).map((t) => t.name.toLowerCase()));
+  const freeName = (base) => {
+    if (!taken.has(base.toLowerCase())) return base;
+    let n = 2;
+    while (taken.has(`${base} ${n}`.toLowerCase())) n += 1;
+    return `${base} ${n}`;
+  };
+  // never more than the app-wide limit allows anyone (RATE_LIMIT_API)
+  const most = (window) => (d.apiLimit ? Math.max(1, Math.floor((d.apiLimit.limit / d.apiLimit.windowSeconds) * TOKEN_WINDOW_SECONDS[window])) : Infinity);
+  const start = from
+    ? { name: from.name, scopes: from.scopes, limit: from.rateLimit.limit, window: from.rateLimit.window }
+    : { name: '', scopes: [], limit: d.defaultRateLimit, window: d.defaultRateWindow };
+  openModal(from ? `Replace "${from.name}"` : 'New API token', `
     <form id="tkForm" novalidate>
-      ${field('Name', '<input name="name" maxlength="60" placeholder="e.g. Door panel, Bookings sheet" autocomplete="off" />', 'So you can tell your tokens apart.')}
+      ${from
+        ? `<div class="msg note tk-replace-note">The new token starts with the settings of <b>${esc(from.name)}</b>: change any of them.
+            Once you confirm, <b>${esc(from.name)}</b> (<code>${esc(from.prefix)}…</code>) stops working at once, so put the new token where the old one was.</div>`
+        : `<div class="tk-presets" role="group" aria-label="Quick start"><span>Quick start</span>
+            ${TOKEN_PRESETS.map((p, i) => `<button type="button" class="btn small" data-preset="${i}" aria-pressed="false" title="${esc(p.hint)}">${esc(p.name)}</button>`).join('')}
+          </div><p class="sub tk-preset-hint" hidden></p>`}
+      ${field('Name', `<input name="name" maxlength="60" placeholder="e.g. Door panel, Bookings sheet" autocomplete="off" value="${esc(start.name)}" />`, 'So you can tell your tokens apart.')}
       <fieldset class="tk-scopes"><legend>What it may do</legend>
-        ${d.scopes.map((s) => `<label class="check"><input type="checkbox" name="scope" value="${esc(s.id)}" />
+        ${d.scopes.map((s) => `<label class="check"><input type="checkbox" name="scope" value="${esc(s.id)}"${start.scopes.includes(s.id) ? ' checked' : ''} />
           <span><b>${esc(s.label)}</b><code>${esc(s.id)}</code></span></label>`).join('')}
       </fieldset>
       <div class="row2">
-        <label class="f">Rate limit<span class="tk-rate"><input name="limit" type="number" min="1" max="100000" value="60" aria-label="Requests" />
-          <select name="window" aria-label="Per">${optionList(windows, 'minute')}</select></span>
+        <label class="f">Rate limit<span class="tk-rate"><input name="limit" type="number" min="1" max="100000" value="${esc(start.limit)}" aria-label="Requests" />
+          <select name="window" aria-label="Per">${optionList(windows, start.window)}</select></span>
           ${d.apiLimit ? `<small>At most ${esc(d.apiLimit.text)}: the limit for everyone.</small>` : ''}</label>
         <label class="f">Expires<select name="expires">${optionList(expiry, '90')}</select><input name="expiresDate" type="date" hidden aria-label="Expiry date" /></label>
       </div>
       <div class="msg error hidden" role="alert"></div>
-      <p class="sub step-note" style="margin-top:12px;">Everything is checked first. Then you confirm with your security PIN and a one-time code, and the token is shown once.</p>
-      <div class="dlg-foot"><button type="button" class="btn" data-close>Cancel</button><button type="submit" class="btn primary">Check and make token</button></div>
+      <p class="sub step-note" style="margin-top:12px;">Everything is checked first. Then you confirm with your security PIN and a one-time code, and the ${from ? 'new ' : ''}token is shown once.</p>
+      <div class="dlg-foot"><button type="button" class="btn" data-close>Cancel</button><button type="submit" class="btn primary">${from ? 'Check and replace token' : 'Check and make token'}</button></div>
     </form>`, { wide: true });
   modalBody.onclick = (e) => { if (e.target.closest('[data-close]')) closeModal(); };
   const form = $('#tkForm');
@@ -2525,6 +3455,22 @@ function newApiToken(d) {
     dateBox.hidden = e.target.value !== 'date';
     if (!dateBox.hidden) dateBox.focus();
   });
+  form.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-preset]');
+    if (!b) return;
+    const p = TOKEN_PRESETS[Number(b.dataset.preset)];
+    form.querySelector('[name=name]').value = freeName(p.name);
+    form.querySelectorAll('input[name=scope]').forEach((c) => { c.checked = p.scopes.includes(c.value); });
+    form.querySelector('[name=window]').value = p.window;
+    form.querySelector('[name=limit]').value = String(Math.min(p.limit, most(p.window)));
+    form.querySelector('[name=expires]').value = d.expiryDays.map(String).includes(p.expires) ? p.expires : '90';
+    dateBox.hidden = true;
+    form.querySelectorAll('[data-preset]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+    const hint = form.querySelector('.tk-preset-hint');
+    hint.textContent = p.hint;
+    hint.hidden = false;
+    form.querySelector('.msg.error').className = 'msg error hidden';
+  });
   setTimeout(() => form.querySelector('[name=name]').focus(), 30);
 
   onSubmit(form, async (data) => {
@@ -2533,6 +3479,7 @@ function newApiToken(d) {
       scopes: [...form.querySelectorAll('input[name=scope]:checked')].map((c) => c.value),
       rateLimit: { limit: Number(data.limit), window: data.window },
       expires: data.expires === 'never' ? { never: true } : data.expires === 'date' ? { date: data.expiresDate } : { days: Number(data.expires) },
+      ...(from ? { replaces: from.id } : {}),
     };
     const c = await api('/api-tokens/check', { method: 'POST', body }); // validated before anything is saved
     if (!c.ok) {
@@ -2547,16 +3494,51 @@ function newApiToken(d) {
       start: (pin) => api('/api-tokens/verify', { method: 'POST', body: { ...body, pin } }),
       resend: (challengeId) => api('/api-tokens/verify/resend', { method: 'POST', body: { challengeId } }),
       confirm: (challengeId, otp) => api('/api-tokens', { method: 'POST', body: { challengeId, otp } }),
-      done: (res) => { showNewApiToken(res.token, res.apiToken, d.baseUrl); return true; },
+      done: (res) => { showNewApiToken(res.token, res.apiToken, d.baseUrl, res.replaced); return true; },
       onClose: () => { if (currentView === 'tokens') renderApiTokens(); },
     });
   });
 }
 
-/** The new token, this once. */
-function showNewApiToken(token, t, baseUrl) {
+function configureApiTokenLimit(t, d) {
+  if (!t || t.status !== 'active') return;
+  const windows = d.windows.map((w) => [w, `per ${w}`]);
+  const usage = t.usage || {};
+  openModal(`Configure "${t.name}" rate limit`, `
+    <form id="tkRateForm" novalidate>
+      <p style="margin-top:0;">Requests in the current window: <b>${esc(usage.used || 0)} used</b>, <b>${esc(usage.remaining || 0)} remaining</b> of ${esc(t.rateLimit.limit)}. Resets ${esc(fmtStamp(usage.resetsAt))}.</p>
+      <label class="f">Maximum requests<span class="tk-rate">
+        <input name="limit" type="number" min="1" max="100000" value="${esc(t.rateLimit.limit)}" required aria-label="Maximum requests" />
+        <select name="window" aria-label="Window">${optionList(windows, t.rateLimit.window)}</select>
+      </span>${d.apiLimit ? `<small>At most ${esc(d.apiLimit.text)} per key; the app-wide API limit still applies.</small>` : '<small>The app-wide API limit is turned off.</small>'}</label>
+      <div class="msg error hidden" role="alert"></div>
+      <p class="sub step-note" style="margin-top:12px;">Changing a limit requires your security PIN and a one-time code. The key itself will not change.</p>
+      <div class="dlg-foot"><button type="button" class="btn" data-close>Cancel</button><button type="submit" class="btn primary">Confirm new limit</button></div>
+    </form>`, { wide: true });
+  modalBody.onclick = (e) => { if (e.target.closest('[data-close]')) closeModal(); };
+  onSubmit($('#tkRateForm'), async (data) => {
+    const rateLimit = { limit: Number(data.limit), window: data.window };
+    if (!Number.isInteger(rateLimit.limit) || rateLimit.limit < 1 || rateLimit.limit > 100000) {
+      throw new Error('Enter a whole-number request limit from 1 to 100000.');
+    }
+    const what = `Change API token "${t.name}" rate limit to ${rateLimit.limit} per ${rateLimit.window}`;
+    twoStepChange({
+      what,
+      sec: d.security,
+      start: (pin) => api(`/api-tokens/${t.id}/rate-limit/verify`, { method: 'POST', body: { rateLimit, pin } }),
+      resend: (challengeId) => api(`/api-tokens/${t.id}/rate-limit/verify/resend`, { method: 'POST', body: { challengeId } }),
+      confirm: (challengeId, otp) => api(`/api-tokens/${t.id}/rate-limit`, { method: 'PUT', body: { challengeId, otp } }),
+      done: (result) => { toast(`Rate limit updated to ${result.apiToken.rateLimit.limit} per ${result.apiToken.rateLimit.window}.`); },
+      onClose: () => { if (currentView === 'tokens') renderApiTokens(); },
+    });
+  });
+}
+
+/** The new token, this once. `replaced`: the token it replaced, which no longer works. */
+function showNewApiToken(token, t, baseUrl, replaced = null) {
   openModal('Copy your API token', `
     <p style="margin-top:0;"><b>${esc(t.name)}</b> is ready. Copy the token now: it is <b>shown only this once</b>.</p>
+    ${replaced ? `<div class="msg note">"${esc(replaced.name)}" was revoked and no longer works. Put this new token where the old one was.</div>` : ''}
     <div class="wh-secret-box"><code id="tkValue">${esc(token)}</code><button type="button" class="btn small" id="tkCopy">Copy</button></div>
     <p class="sub" style="margin-bottom:4px;">Try it:</p>
     <pre class="wh-code">curl ${esc(baseUrl)}/me \\\n  -H "Authorization: Bearer ${esc(token)}"</pre>
@@ -2944,6 +3926,7 @@ async function refreshBell() {
   } catch (e) { return null; }
 }
 (async function init() {
+  const googleVerify = googleVerifyResult(); // first: it puts the screen's own #route back in the address
   if (!localStorage.getItem(TOKEN_KEY)) return signOut();
   try {
     const me = await api('/me');
@@ -2959,6 +3942,11 @@ async function refreshBell() {
   $('#bellBtn').onclick = () => { location.hash = '#/alerts'; }; // My notifications
   refreshBell();
   setInterval(refreshBell, 30 * 1000); // SF-127: check for new notifications every 30 seconds
+  if (googleVerify && !googleVerify.error) await rememberGoogleVerified(googleVerify); // before the Integrations card is drawn
   if (!location.hash) location.hash = '#/dashboard';
   route();
+  if (googleVerify) {
+    if (googleVerify.error) toast(googleVerify.error, true);
+    else toast(`Google sign-in verified for ${googleVerify.email}.`);
+  }
 })();

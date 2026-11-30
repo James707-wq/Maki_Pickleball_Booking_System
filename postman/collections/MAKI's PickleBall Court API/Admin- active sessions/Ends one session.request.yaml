@@ -1,0 +1,16 @@
+$kind: http-request
+description: |-
+  Ends one session: its token stops working at once
+
+  **Access:** Staff sign-in (permission: `sessions`)
+
+  **Code:** `backend/routes/sessionAdminRoutes.js:53`
+url: "{{base_url}}/api/admin/sessions/:id"
+method: DELETE
+pathVariables:
+  id: "{{session_id}}"
+auth:
+  type: bearer
+  credentials:
+    token: "{{admin_token}}"
+order: 2000

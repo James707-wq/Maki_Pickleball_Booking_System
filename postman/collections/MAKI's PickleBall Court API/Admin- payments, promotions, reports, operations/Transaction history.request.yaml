@@ -1,0 +1,30 @@
+$kind: http-request
+description: |-
+  Transaction history: payments and refunds
+
+  **Access:** Staff sign-in (permission: `payments`)
+  **Feature:** AF-123
+  **Code:** `backend/routes/adminOpsRoutes.js:186`
+url: "{{base_url}}/api/admin/transactions"
+method: GET
+queryParams:
+  - key: type
+    value: percent
+    disabled: true
+  - key: from
+    value: "{{date}}"
+    disabled: true
+  - key: to
+    value: "{{date}}"
+    disabled: true
+  - key: q
+    value: ""
+    disabled: true
+  - key: format
+    value: json
+    disabled: true
+auth:
+  type: bearer
+  credentials:
+    token: "{{admin_token}}"
+order: 6000

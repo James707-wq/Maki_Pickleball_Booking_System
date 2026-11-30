@@ -1,0 +1,30 @@
+$kind: http-request
+description: |-
+  Audit log of changes and security events
+
+  **Access:** Staff sign-in (permission: `audit`)
+  **Feature:** AF-135
+  **Code:** `backend/routes/adminOpsRoutes.js:849`
+url: "{{base_url}}/api/admin/audit"
+method: GET
+queryParams:
+  - key: q
+    value: ""
+    disabled: true
+  - key: date
+    value: "{{date}}"
+    disabled: true
+  - key: role
+    value: staff
+    disabled: true
+  - key: actor
+    value: ""
+    disabled: true
+  - key: format
+    value: json
+    disabled: true
+auth:
+  type: bearer
+  credentials:
+    token: "{{admin_token}}"
+order: 36000

@@ -1,0 +1,14 @@
+$kind: http-request
+description: |-
+  Rate limits in use, and who hit them in the last day
+
+  **Access:** Staff sign-in (permission: `logins`)
+
+  **Code:** `backend/routes/adminOpsRoutes.js:813`
+url: "{{base_url}}/api/admin/rate-limits"
+method: GET
+auth:
+  type: bearer
+  credentials:
+    token: "{{admin_token}}"
+order: 34000

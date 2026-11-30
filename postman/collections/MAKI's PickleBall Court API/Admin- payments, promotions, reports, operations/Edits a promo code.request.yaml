@@ -1,0 +1,31 @@
+$kind: http-request
+description: |-
+  Edits a promo code
+
+  **Access:** Staff sign-in (permission: `promotions`)
+
+  **Code:** `backend/routes/adminOpsRoutes.js:364`
+url: "{{base_url}}/api/admin/promotions/:id"
+method: PUT
+headers:
+  Content-Type: application/json
+pathVariables:
+  id: "{{promotion_id}}"
+body:
+  type: json
+  content: |-
+    {
+      "code": "MKI-XXXXXX-XXXX",
+      "title": "Example title",
+      "description": "Example description",
+      "type": "percent",
+      "value": 10,
+      "usageLimit": 0,
+      "startsAt": "{{date}}",
+      "endsAt": "{{date}}"
+    }
+auth:
+  type: bearer
+  credentials:
+    token: "{{admin_token}}"
+order: 17000

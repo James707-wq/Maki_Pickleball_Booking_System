@@ -1,0 +1,16 @@
+$kind: http-request
+description: |-
+  The customer's feedback for one booking
+
+  **Access:** Customer sign-in
+
+  **Code:** `backend/routes/engageRoutes.js:126`
+url: "{{base_url}}/api/feedback/booking/:id"
+method: GET
+pathVariables:
+  id: "{{booking_id}}"
+auth:
+  type: bearer
+  credentials:
+    token: "{{customer_token}}"
+order: 9000

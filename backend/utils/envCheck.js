@@ -18,7 +18,7 @@ const dotenv = require('dotenv');
 const mongoose = require('mongoose');
 const EnvState = require('../models/EnvState');
 const AuditLog = require('../models/AuditLog');
-const { configured, LABELS } = require('./integrations');
+const { status, LABELS } = require('./integrations');
 
 const ENV_FILE = path.join(__dirname, '..', '.env');
 
@@ -39,6 +39,26 @@ function googleClientId(v) {
   }
   return /^\d+-[a-z0-9]+\.apps\.googleusercontent\.com$/i.test(v) ? '' : 'should be a client ID ending in .apps.googleusercontent.com';
 }
+
+function googleCallbackUrl(v) {
+  try {
+    const u = new URL(v);
+    if (!['http:', 'https:'].includes(u.protocol) || u.username || u.password || u.search || u.hash
+        || u.pathname !== '/api/auth/google/callback') {
+      return 'must be the app callback URL ending in /api/auth/google/callback, without a query or fragment';
+    }
+    if (u.protocol === 'http:' && !['localhost', '127.0.0.1', '::1'].includes(u.hostname)) {
+      return 'must use https:// except for localhost during development';
+    }
+    return '';
+  } catch (e) {
+    return 'should be a full callback URL such as https://example.com/api/auth/google/callback';
+  }
+}
+
+const googleClientSecret = (v) => (/\s/.test(v) ? 'has a space or line break in it: copy it again' : '');
+const googleCallsPerMinute = (v) => (/^\d+$/.test(v) && Number(v) >= 1 && Number(v) <= 1000
+  ? '' : 'must be a whole number from 1 to 1000');
 
 function privateKey(v) {
   const pem = v.replace(/\\n/g, '\n');
@@ -98,10 +118,14 @@ const KEYS = {
   ADMIN_LAST_NAME: { check: anything, watch: false },
   ADMIN_PASSWORD: { check: anything, watch: false },
   GOOGLE_CLIENT_ID: { service: 'googleSignIn', check: googleClientId },
+  GOOGLE_CLIENT_SECRET: { service: 'googleSignIn', check: googleClientSecret },
   CUSTOM_GOOGLE_CLIENT_ID: {
     service: 'googleSignIn',
     check: (v, all) => googleClientId(v) || (v === all.GOOGLE_CLIENT_ID ? 'is the same as GOOGLE_CLIENT_ID, so customers do not get a client of their own' : ''),
   },
+  CUSTOM_GOOGLE_CLIENT_SECRET: { service: 'googleSignIn', check: googleClientSecret },
+  GOOGLE_CALLBACK_URL: { service: 'googleSignIn', check: googleCallbackUrl },
+  GOOGLE_AUTH_CALLS_PER_MINUTE: { service: 'googleSignIn', check: googleCallsPerMinute },
   GOOGLE_CALENDAR_ID: { service: 'googleCalendar', check: (v) => (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v) ? '' : "should look like an email address (the Calendar ID in the calendar's settings)") },
   GOOGLE_SERVICE_ACCOUNT_EMAIL: { service: 'googleCalendar', check: (v) => (/^[^\s@]+@[^\s@]+\.iam\.gserviceaccount\.com$/.test(v) ? '' : 'should end in .iam.gserviceaccount.com') },
   GOOGLE_PRIVATE_KEY: { service: 'googleCalendar', check: privateKey },
@@ -141,6 +165,18 @@ function findProblems(v) {
     }
   };
   needs('googleCalendar', 'Google Calendar', ['GOOGLE_CALENDAR_ID', 'GOOGLE_SERVICE_ACCOUNT_EMAIL', 'GOOGLE_PRIVATE_KEY'], 'so it stays off');
+  if (v.GOOGLE_CLIENT_ID && !v.GOOGLE_CLIENT_SECRET) {
+    out.push({ key: 'GOOGLE_CLIENT_SECRET', service: 'googleSignIn', message: 'GOOGLE_CLIENT_ID needs GOOGLE_CLIENT_SECRET, so Google sign-in stays off' });
+  }
+  if (v.GOOGLE_CLIENT_SECRET && !v.GOOGLE_CLIENT_ID) {
+    out.push({ key: 'GOOGLE_CLIENT_ID', service: 'googleSignIn', message: 'GOOGLE_CLIENT_SECRET needs GOOGLE_CLIENT_ID' });
+  }
+  if (v.CUSTOM_GOOGLE_CLIENT_ID && v.CUSTOM_GOOGLE_CLIENT_ID !== v.GOOGLE_CLIENT_ID && !v.CUSTOM_GOOGLE_CLIENT_SECRET) {
+    out.push({ key: 'CUSTOM_GOOGLE_CLIENT_SECRET', service: 'googleSignIn', message: 'CUSTOM_GOOGLE_CLIENT_ID needs CUSTOM_GOOGLE_CLIENT_SECRET, so customer Google sign-in stays off' });
+  }
+  if (v.CUSTOM_GOOGLE_CLIENT_SECRET && !v.CUSTOM_GOOGLE_CLIENT_ID) {
+    out.push({ key: 'CUSTOM_GOOGLE_CLIENT_ID', service: 'googleSignIn', message: 'CUSTOM_GOOGLE_CLIENT_SECRET needs CUSTOM_GOOGLE_CLIENT_ID' });
+  }
   needs('turnstile', 'Cloudflare Turnstile', ['TURNSTILE_SITE_KEY', 'TURNSTILE_SECRET_KEY'], 'so it stays off');
   if (!v.RESEND_API_KEY) needs('email', 'Email by SMTP', ['EMAIL_HOST', 'EMAIL_USER', 'EMAIL_PASS'], 'so no email is sent');
   if (v.RESEND_API_KEY && !v.EMAIL_FROM && !v.EMAIL_USER) {
@@ -156,7 +192,10 @@ const valuesFrom = (source) => Object.fromEntries(Object.keys(KEYS).map((k) => [
 function readFile(file = ENV_FILE) {
   try { return dotenv.parse(fs.readFileSync(file)); } catch (err) { return null; }
 }
-const servicesNow = () => Object.fromEntries(SERVICES.map((n) => [n, Boolean(configured[n] && configured[n]())]));
+const servicesNow = async () => {
+  const integrations = await status();
+  return Object.fromEntries(SERVICES.map((n) => [n, Boolean(integrations[n] && integrations[n].configured)]));
+};
 
 /** A slow, salted fingerprint of a value ('' for none): enough to see that it changed, useless for guessing it. */
 const fingerprint = (salt, value) => new Promise((resolve, reject) => {
@@ -220,7 +259,7 @@ async function checkAtStartup() {
   const values = valuesFrom(process.env);
   const problems = findProblems(values);
   const unused = unusedKeys(readFile() || {});
-  const services = servicesNow();
+  const services = await servicesNow();
   const state = await EnvState.findOne({ key: 'main' }).lean();
   const salt = state ? state.salt : crypto.randomBytes(16).toString('hex');
   const fingerprints = {};

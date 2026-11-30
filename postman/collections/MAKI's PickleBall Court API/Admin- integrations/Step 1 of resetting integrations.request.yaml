@@ -1,0 +1,29 @@
+$kind: http-request
+description: |-
+  Step 1 of resetting integrations: checks the PIN, sends a one-time code
+
+  **Access:** Staff sign-in (permission: `settings`)
+
+  **Code:** `backend/routes/integrationRoutes.js:524`
+url: "{{base_url}}/api/admin/integrations/reset/verify"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "webhook": "",
+      "pin": "{{pin}}"
+    }
+auth:
+  type: bearer
+  credentials:
+    token: "{{admin_token}}"
+scripts:
+  - type: afterResponse
+    code: |-
+      const r = pm.response.json();
+      if (r.challengeId) { pm.collectionVariables.set('challenge_id', r.challengeId); console.log('Saved challenge_id: now send step 2 with the one-time code'); }
+    language: text/javascript
+order: 18000

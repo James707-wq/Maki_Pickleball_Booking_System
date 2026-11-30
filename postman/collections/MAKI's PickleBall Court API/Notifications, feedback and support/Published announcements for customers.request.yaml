@@ -1,0 +1,14 @@
+$kind: http-request
+description: |-
+  Published announcements for customers
+
+  **Access:** Customer sign-in
+  **Feature:** UF-130
+  **Code:** `backend/routes/engageRoutes.js:29`
+url: "{{base_url}}/api/announcements"
+method: GET
+auth:
+  type: bearer
+  credentials:
+    token: "{{customer_token}}"
+order: 1000

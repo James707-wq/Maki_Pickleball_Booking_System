@@ -1,0 +1,27 @@
+$kind: http-request
+description: |-
+  My activity: the signed-in staff member's own actions
+
+  **Access:** Staff sign-in (permission: `dashboard`)
+  **Feature:** SF-135
+  **Code:** `backend/routes/staffDeskRoutes.js:46`
+url: "{{base_url}}/api/admin/activity"
+method: GET
+queryParams:
+  - key: page
+    value: "1"
+    disabled: true
+  - key: limit
+    value: "20"
+    disabled: true
+  - key: q
+    value: ""
+    disabled: true
+  - key: date
+    value: "{{date}}"
+    disabled: true
+auth:
+  type: bearer
+  credentials:
+    token: "{{admin_token}}"
+order: 2000

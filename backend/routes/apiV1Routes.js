@@ -7,8 +7,9 @@
  *                                                      bookings:read (customers:read adds email and mobile)
  *   GET  /api/v1/bookings/:reference                   bookings:read
  *   POST /api/v1/check-ins   { code }                  checkins:write (code: a booking reference or the customer's QR code)
- * Every answer is JSON: { success: true, ... } or { success: false, code, message }. Each token has its own rate limit
- * (RateLimit headers on every answer). Bookings look the same as in the custom API's webhook events.
+ * Every answer is JSON: { success: true, ... } or { success: false, code, message }. Authenticated, authorized requests
+ * use a shared fixed-window counter on the token record and return RateLimit-Limit/Remaining/Reset headers. Bookings
+ * look the same as in the custom API's webhook events.
  */
 const express = require('express');
 const mongoose = require('mongoose');
@@ -19,9 +20,10 @@ const AuditLog = require('../models/AuditLog');
 const U = require('../utils/bookingUtils');
 const webhook = require('../utils/integrations/webhook');
 const { apiTokenAuth, requireScope, tokenRateLimit } = require('../middleware/apiToken');
+const { captureApiRequest } = require('../middleware/apiRequestTelemetry');
 
 const router = express.Router();
-router.use(apiTokenAuth, tokenRateLimit);
+router.use(apiTokenAuth, captureApiRequest);
 
 const fail = (res, status, code, message) => res.status(status).json({ success: false, code, message });
 const oops = (res, err) => { console.error('API v1 failed:', err.message); fail(res, 500, 'SERVER_ERROR', 'Something went wrong on the server'); };
@@ -44,18 +46,28 @@ async function bookingsView(req, bookings) {
   return bookings.map((b) => webhook.bookingData(b, users.get(String(b.user)) || null, withContact));
 }
 
-router.get('/me', (req, res) => {
+router.get('/me', tokenRateLimit, (req, res) => {
   const t = req.apiToken;
-  res.json({ success: true, token: { name: t.name, prefix: t.prefix, scopes: t.scopes, rateLimit: t.rateLimit, expiresAt: t.expiresAt } });
+  res.json({
+    success: true,
+    token: {
+      name: t.name,
+      prefix: t.prefix,
+      scopes: t.scopes,
+      rateLimit: t.rateLimit,
+      usage: req.apiRateUsage,
+      expiresAt: t.expiresAt,
+    },
+  });
 });
 
-router.get('/courts', requireScope('courts:read'), async (req, res) => {
+router.get('/courts', requireScope('courts:read'), tokenRateLimit, async (req, res) => {
   try {
     res.json({ success: true, courts: (await Court.find().sort({ name: 1 })).map(courtView) });
   } catch (err) { oops(res, err); }
 });
 
-router.get('/courts/:id/availability', requireScope('courts:read'), async (req, res) => {
+router.get('/courts/:id/availability', requireScope('courts:read'), tokenRateLimit, async (req, res) => {
   try {
     const date = String(req.query.date || U.todayStr());
     if (!U.isDateStr(date)) return fail(res, 400, 'BAD_REQUEST', 'date must be YYYY-MM-DD');
@@ -65,7 +77,7 @@ router.get('/courts/:id/availability', requireScope('courts:read'), async (req, 
   } catch (err) { oops(res, err); }
 });
 
-router.get('/bookings', requireScope('bookings:read'), async (req, res) => {
+router.get('/bookings', requireScope('bookings:read'), tokenRateLimit, async (req, res) => {
   try {
     const from = String(req.query.from || U.todayStr());
     const to = String(req.query.to || from);
@@ -92,7 +104,7 @@ router.get('/bookings', requireScope('bookings:read'), async (req, res) => {
   } catch (err) { oops(res, err); }
 });
 
-router.get('/bookings/:reference', requireScope('bookings:read'), async (req, res) => {
+router.get('/bookings/:reference', requireScope('bookings:read'), tokenRateLimit, async (req, res) => {
   try {
     const b = await Booking.findOne({ referenceNumber: String(req.params.reference).toUpperCase().slice(0, 40) }).lean();
     if (!b) return fail(res, 404, 'NOT_FOUND', 'No booking with that reference');
@@ -101,7 +113,7 @@ router.get('/bookings/:reference', requireScope('bookings:read'), async (req, re
 });
 
 /** Same rules as the desk: a confirmed booking, today, not checked in yet. */
-router.post('/check-ins', requireScope('checkins:write'), async (req, res) => {
+router.post('/check-ins', requireScope('checkins:write'), tokenRateLimit, async (req, res) => {
   try {
     const code = String((req.body && req.body.code) || '').trim();
     let booking = null;
@@ -137,6 +149,6 @@ router.post('/check-ins', requireScope('checkins:write'), async (req, res) => {
   } catch (err) { oops(res, err); }
 });
 
-router.use((req, res) => fail(res, 404, 'NOT_FOUND', 'No such API endpoint. GET /api/v1/me shows what your token may do.'));
+router.use(tokenRateLimit, (req, res) => fail(res, 404, 'NOT_FOUND', 'No such API endpoint. GET /api/v1/me shows what your token may do.'));
 
 module.exports = router;

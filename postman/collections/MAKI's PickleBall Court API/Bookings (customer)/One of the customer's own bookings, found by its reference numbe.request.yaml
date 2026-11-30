@@ -1,0 +1,17 @@
+$kind: http-request
+name: One of the customer's own bookings, found by its reference number
+description: |-
+  One of the customer's own bookings, found by its reference number
+
+  **Access:** Customer sign-in
+
+  **Code:** `backend/routes/bookingRoutes.js:71`
+url: "{{base_url}}/api/bookings/reference/:referenceNumber"
+method: GET
+pathVariables:
+  referenceNumber: "{{referenceNumber}}"
+auth:
+  type: bearer
+  credentials:
+    token: "{{customer_token}}"
+order: 2000

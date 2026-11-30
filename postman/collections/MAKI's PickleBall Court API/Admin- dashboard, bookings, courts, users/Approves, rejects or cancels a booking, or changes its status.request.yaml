@@ -1,0 +1,25 @@
+$kind: http-request
+description: |-
+  Approves, rejects or cancels a booking, or changes its status
+
+  **Access:** Staff sign-in (permission: `bookings`)
+  **Feature:** AF-116, AF-117, AF-119
+  **Code:** `backend/routes/adminRoutes.js:880`
+url: "{{base_url}}/api/admin/bookings/:id/status"
+method: PATCH
+headers:
+  Content-Type: application/json
+pathVariables:
+  id: "{{booking_id}}"
+body:
+  type: json
+  content: |-
+    {
+      "reason": "Example reason",
+      "status": "confirmed"
+    }
+auth:
+  type: bearer
+  credentials:
+    token: "{{admin_token}}"
+order: 24000

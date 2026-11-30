@@ -1,0 +1,23 @@
+$kind: http-request
+description: |-
+  Checks a promo code and shows the discount it would give
+
+  **Access:** Customer sign-in
+
+  **Code:** `backend/routes/engageRoutes.js:82`
+url: "{{base_url}}/api/promotions/check"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "code": "MKI-XXXXXX-XXXX",
+      "fee": 400
+    }
+auth:
+  type: bearer
+  credentials:
+    token: "{{customer_token}}"
+order: 6000

@@ -1,0 +1,23 @@
+$kind: http-request
+description: |-
+  Automatic backup settings (on or off, how many to keep)
+
+  **Access:** Staff sign-in (permission: `data`)
+
+  **Code:** `backend/routes/backupRoutes.js:67`
+url: "{{base_url}}/api/admin/backups/settings"
+method: PUT
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "auto": "",
+      "keep": ""
+    }
+auth:
+  type: bearer
+  credentials:
+    token: "{{admin_token}}"
+order: 3000

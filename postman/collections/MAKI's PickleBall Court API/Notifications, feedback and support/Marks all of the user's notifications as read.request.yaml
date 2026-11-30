@@ -1,0 +1,14 @@
+$kind: http-request
+description: |-
+  Marks all of the user's notifications as read
+
+  **Access:** Customer sign-in
+
+  **Code:** `backend/routes/engageRoutes.js:53`
+url: "{{base_url}}/api/notifications/read-all"
+method: PATCH
+auth:
+  type: bearer
+  credentials:
+    token: "{{customer_token}}"
+order: 3000

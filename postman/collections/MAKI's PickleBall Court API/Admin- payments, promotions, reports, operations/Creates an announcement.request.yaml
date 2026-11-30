@@ -1,0 +1,25 @@
+$kind: http-request
+description: |-
+  Creates an announcement (draft or published)
+
+  **Access:** Staff sign-in (permission: `announcements`)
+
+  **Code:** `backend/routes/adminOpsRoutes.js:296`
+url: "{{base_url}}/api/admin/announcements"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "published": true,
+      "title": "Example title",
+      "body": "Example text",
+      "audience": "customers"
+    }
+auth:
+  type: bearer
+  credentials:
+    token: "{{admin_token}}"
+order: 11000

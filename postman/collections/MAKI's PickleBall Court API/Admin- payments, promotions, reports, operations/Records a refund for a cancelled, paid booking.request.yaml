@@ -1,0 +1,25 @@
+$kind: http-request
+description: |-
+  Records a refund for a cancelled, paid booking
+
+  **Access:** Staff sign-in (permission: `payments`)
+
+  **Code:** `backend/routes/adminOpsRoutes.js:162`
+url: "{{base_url}}/api/admin/bookings/:id/refund"
+method: POST
+headers:
+  Content-Type: application/json
+pathVariables:
+  id: "{{booking_id}}"
+body:
+  type: json
+  content: |-
+    {
+      "reason": "Example reason",
+      "amount": 0
+    }
+auth:
+  type: bearer
+  credentials:
+    token: "{{admin_token}}"
+order: 5000

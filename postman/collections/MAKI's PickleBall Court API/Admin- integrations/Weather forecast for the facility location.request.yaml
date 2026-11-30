@@ -1,0 +1,14 @@
+$kind: http-request
+description: |-
+  Weather forecast for the facility location
+
+  **Access:** Staff sign-in (permission: `dashboard`)
+
+  **Code:** `backend/routes/integrationRoutes.js:301`
+url: "{{base_url}}/api/admin/integrations/weather"
+method: GET
+auth:
+  type: bearer
+  credentials:
+    token: "{{admin_token}}"
+order: 8000

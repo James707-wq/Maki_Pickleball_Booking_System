@@ -1,0 +1,14 @@
+$kind: http-request
+description: |-
+  This account's open sessions, this one first
+
+  **Access:** Customer sign-in
+  **Feature:** AF-141
+  **Code:** `backend/routes/userRoutes.js:94`
+url: "{{base_url}}/api/users/sessions"
+method: GET
+auth:
+  type: bearer
+  credentials:
+    token: "{{customer_token}}"
+order: 4000

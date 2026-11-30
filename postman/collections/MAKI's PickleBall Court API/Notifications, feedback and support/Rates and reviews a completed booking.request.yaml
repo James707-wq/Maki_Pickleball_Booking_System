@@ -1,0 +1,25 @@
+$kind: http-request
+description: |-
+  Rates and reviews a completed booking (once per booking)
+
+  **Access:** Customer sign-in
+  **Feature:** UF-133
+  **Code:** `backend/routes/engageRoutes.js:97`
+url: "{{base_url}}/api/feedback"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "captchaToken": "",
+      "rating": 5,
+      "comment": "Great courts!",
+      "bookingId": "{{booking_id}}"
+    }
+auth:
+  type: bearer
+  credentials:
+    token: "{{customer_token}}"
+order: 7000

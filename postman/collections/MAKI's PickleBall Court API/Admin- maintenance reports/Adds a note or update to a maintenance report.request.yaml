@@ -1,0 +1,24 @@
+$kind: http-request
+description: |-
+  Adds a note or update to a maintenance report
+
+  **Access:** Staff sign-in (permission: `dashboard`)
+
+  **Code:** `backend/routes/maintenanceRoutes.js:75`
+url: "{{base_url}}/api/admin/maintenance/:id/note"
+method: POST
+headers:
+  Content-Type: application/json
+pathVariables:
+  id: "{{maintenance_id}}"
+body:
+  type: json
+  content: |-
+    {
+      "message": "Example message"
+    }
+auth:
+  type: bearer
+  credentials:
+    token: "{{admin_token}}"
+order: 3000

@@ -1,0 +1,28 @@
+$kind: http-request
+description: |-
+  Saves the facility hours, location and booking rules
+
+  **Access:** Staff sign-in (permission: `settings`)
+
+  **Code:** `backend/routes/adminRoutes.js:533`
+url: "{{base_url}}/api/admin/settings"
+method: PUT
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "openTime": "06:00",
+      "closeTime": "22:00",
+      "facilityLat": "",
+      "facilityLng": "",
+      "rules": "",
+      "applyToCourts": "",
+      "facilityAddress": ""
+    }
+auth:
+  type: bearer
+  credentials:
+    token: "{{admin_token}}"
+order: 16000

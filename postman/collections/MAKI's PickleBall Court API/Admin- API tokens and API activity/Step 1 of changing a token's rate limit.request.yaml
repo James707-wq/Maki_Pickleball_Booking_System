@@ -1,0 +1,34 @@
+$kind: http-request
+description: |-
+  Step 1 of changing a token's rate limit: checks it and the PIN, sends a one-time code
+
+  **Access:** Staff sign-in (permission: `settings`)
+
+  **Code:** `backend/routes/apiTokenAdminRoutes.js:197`
+url: "{{base_url}}/api/admin/api-tokens/:id/rate-limit/verify"
+method: POST
+headers:
+  Content-Type: application/json
+pathVariables:
+  id: "{{api_token_id}}"
+body:
+  type: json
+  content: |-
+    {
+      "rateLimit": {
+        "limit": 100,
+        "window": "minute"
+      },
+      "pin": "{{pin}}"
+    }
+auth:
+  type: bearer
+  credentials:
+    token: "{{admin_token}}"
+scripts:
+  - type: afterResponse
+    code: |-
+      const r = pm.response.json();
+      if (r.challengeId) { pm.collectionVariables.set('challenge_id', r.challengeId); console.log('Saved challenge_id: now send step 2 with the one-time code'); }
+    language: text/javascript
+order: 6000

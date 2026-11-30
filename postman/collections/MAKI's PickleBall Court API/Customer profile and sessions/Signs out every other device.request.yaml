@@ -1,0 +1,14 @@
+$kind: http-request
+description: |-
+  Signs out every other device
+
+  **Access:** Customer sign-in
+
+  **Code:** `backend/routes/userRoutes.js:105`
+url: "{{base_url}}/api/users/sessions/end-others"
+method: POST
+auth:
+  type: bearer
+  credentials:
+    token: "{{customer_token}}"
+order: 5000

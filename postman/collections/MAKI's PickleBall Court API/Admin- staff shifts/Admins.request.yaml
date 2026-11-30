@@ -1,0 +1,21 @@
+$kind: http-request
+description: |-
+  Admins: everyone's shifts (default: this week) + the team
+
+  **Access:** Staff sign-in (permission: `shifts`)
+
+  **Code:** `backend/routes/shiftRoutes.js:58`
+url: "{{base_url}}/api/admin/shifts"
+method: GET
+queryParams:
+  - key: from
+    value: "{{date}}"
+    disabled: true
+  - key: to
+    value: "{{date}}"
+    disabled: true
+auth:
+  type: bearer
+  credentials:
+    token: "{{admin_token}}"
+order: 1000

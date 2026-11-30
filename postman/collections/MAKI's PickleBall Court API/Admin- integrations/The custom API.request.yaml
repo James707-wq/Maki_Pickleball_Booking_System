@@ -1,0 +1,14 @@
+$kind: http-request
+description: |-
+  The custom API (webhook) settings and recent deliveries
+
+  **Access:** Staff sign-in (permission: `settings`)
+
+  **Code:** `backend/routes/integrationRoutes.js:360`
+url: "{{base_url}}/api/admin/integrations/webhook"
+method: GET
+auth:
+  type: bearer
+  credentials:
+    token: "{{admin_token}}"
+order: 11000

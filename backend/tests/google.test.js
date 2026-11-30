@@ -42,21 +42,40 @@ async function withFakeGoogle(check, fn) {
   }
 }
 
-test('customers use CUSTOM_GOOGLE_CLIENT_ID, staff keep GOOGLE_CLIENT_ID', () => withEnv({ GOOGLE_CLIENT_ID: STAFF, CUSTOM_GOOGLE_CLIENT_ID: CUSTOMER }, () => {
+test('customers use their own OAuth client, staff keep GOOGLE_CLIENT_ID', () => withEnv({
+  GOOGLE_CLIENT_ID: STAFF, GOOGLE_CLIENT_SECRET: 'staff-secret',
+  CUSTOM_GOOGLE_CLIENT_ID: CUSTOMER, CUSTOM_GOOGLE_CLIENT_SECRET: 'customer-secret',
+  CLIENT_URL: 'http://localhost:5000',
+}, () => {
   assert.deepEqual(googleClientIds(), { staff: STAFF, customer: CUSTOMER });
   assert.equal(configured.googleSignIn(), true);
 }));
 
-test('without CUSTOM_GOOGLE_CLIENT_ID, customers share the staff client (as before)', () => withEnv({ GOOGLE_CLIENT_ID: STAFF, CUSTOM_GOOGLE_CLIENT_ID: null }, () => {
+test('without a customer OAuth client, customers share the staff client', () => withEnv({
+  GOOGLE_CLIENT_ID: STAFF, GOOGLE_CLIENT_SECRET: 'staff-secret', CUSTOM_GOOGLE_CLIENT_ID: null,
+  CLIENT_URL: 'http://localhost:5000',
+}, () => {
   assert.deepEqual(googleClientIds(), { staff: STAFF, customer: STAFF });
 }));
 
-test('only CUSTOM_GOOGLE_CLIENT_ID: customers get Google sign-in, the admin page does not', () => withEnv({ GOOGLE_CLIENT_ID: '', CUSTOM_GOOGLE_CLIENT_ID: CUSTOMER }, () => {
+test('only a configured customer OAuth client enables Google sign-in for customers', () => withEnv({
+  GOOGLE_CLIENT_ID: '', CUSTOM_GOOGLE_CLIENT_ID: CUSTOMER, CUSTOM_GOOGLE_CLIENT_SECRET: 'customer-secret',
+  CLIENT_URL: 'http://localhost:5000',
+}, () => {
   assert.deepEqual(googleClientIds(), { staff: '', customer: CUSTOMER });
   assert.equal(configured.googleSignIn(), true);
 }));
 
-test('neither set (blank or spaces): Google Sign-In is not set up', () => withEnv({ GOOGLE_CLIENT_ID: null, CUSTOM_GOOGLE_CLIENT_ID: '   ' }, () => {
+test('OAuth client IDs without their matching secrets do not configure Google Sign-In', () => withEnv({
+  GOOGLE_CLIENT_ID: STAFF, CUSTOM_GOOGLE_CLIENT_ID: CUSTOMER,
+  CLIENT_URL: 'http://localhost:5000',
+}, () => {
+  assert.equal(configured.googleSignIn(), false);
+}));
+
+test('neither set (blank or spaces): Google Sign-In is not set up', () => withEnv({
+  GOOGLE_CLIENT_ID: null, GOOGLE_CLIENT_SECRET: null, CUSTOM_GOOGLE_CLIENT_ID: '   ', CUSTOM_GOOGLE_CLIENT_SECRET: null,
+}, () => {
   assert.deepEqual(googleClientIds(), { staff: '', customer: '' });
   assert.equal(configured.googleSignIn(), false);
 }));
@@ -67,7 +86,11 @@ test('each sign-in page checks the token against its own client ID', async () =>
     asked.push(audience);
     return { getPayload: () => ({ email: 'Pat.Player@Example.com', email_verified: true, given_name: 'Pat', family_name: 'Player' }) };
   }, async () => {
-    await withEnv({ GOOGLE_CLIENT_ID: STAFF, CUSTOM_GOOGLE_CLIENT_ID: CUSTOMER }, async () => {
+    await withEnv({
+      GOOGLE_CLIENT_ID: STAFF, GOOGLE_CLIENT_SECRET: 'staff-secret',
+      CUSTOM_GOOGLE_CLIENT_ID: CUSTOMER, CUSTOM_GOOGLE_CLIENT_SECRET: 'customer-secret',
+      CLIENT_URL: 'http://localhost:5000',
+    }, async () => {
       await verifyGoogleIdToken('token-from-the-admin-page', 'staff');
       const who = await verifyGoogleIdToken('token-from-a-customer-page', 'customer');
       assert.deepEqual(asked, [STAFF, CUSTOMER]);
@@ -75,11 +98,11 @@ test('each sign-in page checks the token against its own client ID', async () =>
       assert.equal(who.firstName, 'Pat');
       assert.equal(who.lastName, 'Player');
     });
-    await withEnv({ GOOGLE_CLIENT_ID: STAFF, CUSTOM_GOOGLE_CLIENT_ID: null }, async () => {
+    await withEnv({ GOOGLE_CLIENT_ID: STAFF, GOOGLE_CLIENT_SECRET: 'staff-secret', CUSTOM_GOOGLE_CLIENT_ID: null, CLIENT_URL: 'http://localhost:5000' }, async () => {
       await verifyGoogleIdToken('token-from-a-customer-page', 'customer');
       assert.equal(asked[asked.length - 1], STAFF, 'no customer client: the shared one');
     });
-    await withEnv({ GOOGLE_CLIENT_ID: '', CUSTOM_GOOGLE_CLIENT_ID: CUSTOMER }, async () => {
+    await withEnv({ GOOGLE_CLIENT_ID: '', CUSTOM_GOOGLE_CLIENT_ID: CUSTOMER, CUSTOM_GOOGLE_CLIENT_SECRET: 'customer-secret', CLIENT_URL: 'http://localhost:5000' }, async () => {
       await assert.rejects(verifyGoogleIdToken('token', 'staff'), /not set up for this page/);
     });
   });
@@ -87,13 +110,21 @@ test('each sign-in page checks the token against its own client ID', async () =>
 
 test('a token Google does not accept for that client ID is refused', async () => {
   await withFakeGoogle(async () => { throw new Error('Wrong recipient, payload audience != requiredAudience'); }, () =>
-    withEnv({ GOOGLE_CLIENT_ID: STAFF, CUSTOM_GOOGLE_CLIENT_ID: CUSTOMER }, () =>
+    withEnv({
+      GOOGLE_CLIENT_ID: STAFF, GOOGLE_CLIENT_SECRET: 'staff-secret',
+      CUSTOM_GOOGLE_CLIENT_ID: CUSTOMER, CUSTOM_GOOGLE_CLIENT_SECRET: 'customer-secret',
+      CLIENT_URL: 'http://localhost:5000',
+    }, () =>
       assert.rejects(verifyGoogleIdToken('a-token-made-for-the-staff-client', 'customer'),
         (err) => err.status === 401 && /could not be verified/.test(err.message))));
 });
 
 test('an unverified Google email is refused', async () => {
   await withFakeGoogle(async () => ({ getPayload: () => ({ email: 'someone@example.com', email_verified: false }) }), () =>
-    withEnv({ GOOGLE_CLIENT_ID: STAFF, CUSTOM_GOOGLE_CLIENT_ID: CUSTOMER }, () =>
+    withEnv({
+      GOOGLE_CLIENT_ID: STAFF, GOOGLE_CLIENT_SECRET: 'staff-secret',
+      CUSTOM_GOOGLE_CLIENT_ID: CUSTOMER, CUSTOM_GOOGLE_CLIENT_SECRET: 'customer-secret',
+      CLIENT_URL: 'http://localhost:5000',
+    }, () =>
       assert.rejects(verifyGoogleIdToken('token', 'customer'), /not verified/)));
 });

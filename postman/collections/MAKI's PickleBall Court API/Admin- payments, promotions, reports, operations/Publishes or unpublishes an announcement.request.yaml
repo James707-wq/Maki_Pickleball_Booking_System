@@ -1,0 +1,24 @@
+$kind: http-request
+description: |-
+  Publishes or unpublishes an announcement
+
+  **Access:** Staff sign-in (permission: `announcements`)
+
+  **Code:** `backend/routes/adminOpsRoutes.js:319`
+url: "{{base_url}}/api/admin/announcements/:id/publish"
+method: PATCH
+headers:
+  Content-Type: application/json
+pathVariables:
+  id: "{{announcement_id}}"
+body:
+  type: json
+  content: |-
+    {
+      "published": true
+    }
+auth:
+  type: bearer
+  credentials:
+    token: "{{admin_token}}"
+order: 13000

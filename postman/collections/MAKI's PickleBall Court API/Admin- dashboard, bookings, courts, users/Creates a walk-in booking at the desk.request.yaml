@@ -1,0 +1,28 @@
+$kind: http-request
+description: |-
+  Creates a walk-in booking at the desk (a guest, or an existing customer)
+
+  **Access:** Staff sign-in (permission: `bookings`)
+
+  **Code:** `backend/routes/adminRoutes.js:818`
+url: "{{base_url}}/api/admin/bookings"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "customerId": "",
+      "walkIn": "",
+      "paid": "",
+      "paymentMethod": "",
+      "courtId": "{{court_id}}",
+      "date": "{{date}}",
+      "startTime": "09:00"
+    }
+auth:
+  type: bearer
+  credentials:
+    token: "{{admin_token}}"
+order: 23000

@@ -1,0 +1,24 @@
+$kind: http-request
+description: |-
+  Broadcasts a notification to customers or staff
+
+  **Access:** Staff sign-in (permission: `notifications`)
+  **Feature:** AF-125
+  **Code:** `backend/routes/adminOpsRoutes.js:248`
+url: "{{base_url}}/api/admin/notifications"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "message": "Example message",
+      "audience": "customers",
+      "userId": "{{user_id}}"
+    }
+auth:
+  type: bearer
+  credentials:
+    token: "{{admin_token}}"
+order: 8000

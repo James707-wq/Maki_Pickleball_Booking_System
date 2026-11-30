@@ -1,0 +1,24 @@
+$kind: http-request
+description: |-
+  Closes or reopens a help request
+
+  **Access:** Staff sign-in (permission: `dashboard`)
+
+  **Code:** `backend/routes/helpRoutes.js:81`
+url: "{{base_url}}/api/admin/help/:id"
+method: PATCH
+headers:
+  Content-Type: application/json
+pathVariables:
+  id: "{{help_id}}"
+body:
+  type: json
+  content: |-
+    {
+      "status": "closed"
+    }
+auth:
+  type: bearer
+  credentials:
+    token: "{{admin_token}}"
+order: 4000

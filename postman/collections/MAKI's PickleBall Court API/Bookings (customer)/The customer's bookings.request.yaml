@@ -1,0 +1,21 @@
+$kind: http-request
+description: |-
+  The customer's bookings (all, upcoming or history), with the cancellation policy
+
+  **Access:** Customer sign-in
+  **Feature:** UF-118
+  **Code:** `backend/routes/bookingRoutes.js:33`
+url: "{{base_url}}/api/bookings"
+method: GET
+queryParams:
+  - key: scope
+    value: ""
+    disabled: true
+  - key: status
+    value: confirmed
+    disabled: true
+auth:
+  type: bearer
+  credentials:
+    token: "{{customer_token}}"
+order: 1000

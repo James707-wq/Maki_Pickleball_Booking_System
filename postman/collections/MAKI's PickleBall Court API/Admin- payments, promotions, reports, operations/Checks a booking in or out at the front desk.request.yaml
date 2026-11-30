@@ -1,0 +1,25 @@
+$kind: http-request
+description: |-
+  Checks a booking in or out at the front desk
+
+  **Access:** Staff sign-in (permission: `checkins`)
+
+  **Code:** `backend/routes/adminOpsRoutes.js:551`
+url: "{{base_url}}/api/admin/bookings/:id/checkin"
+method: PATCH
+headers:
+  Content-Type: application/json
+pathVariables:
+  id: "{{booking_id}}"
+body:
+  type: json
+  content: |-
+    {
+      "action": "in",
+      "keepIn": ""
+    }
+auth:
+  type: bearer
+  credentials:
+    token: "{{admin_token}}"
+order: 28000

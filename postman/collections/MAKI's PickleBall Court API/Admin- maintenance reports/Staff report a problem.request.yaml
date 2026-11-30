@@ -1,0 +1,26 @@
+$kind: http-request
+description: |-
+  Staff report a problem; every admin is alerted
+
+  **Access:** Staff sign-in (permission: `dashboard`)
+
+  **Code:** `backend/routes/maintenanceRoutes.js:48`
+url: "{{base_url}}/api/admin/maintenance"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "title": "Example title",
+      "details": "",
+      "courtId": "{{court_id}}",
+      "category": "",
+      "severity": ""
+    }
+auth:
+  type: bearer
+  credentials:
+    token: "{{admin_token}}"
+order: 2000

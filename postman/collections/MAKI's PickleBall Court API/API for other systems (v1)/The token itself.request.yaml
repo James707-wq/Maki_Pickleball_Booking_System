@@ -1,0 +1,14 @@
+$kind: http-request
+description: |-
+  The token itself: name, permissions, rate limit, expiry
+
+  **Access:** API token
+
+  **Code:** `backend/routes/apiV1Routes.js:49`
+url: "{{base_url}}/api/v1/me"
+method: GET
+auth:
+  type: bearer
+  credentials:
+    token: "{{vault:pickleball-api-token}}"
+order: 1000

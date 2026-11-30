@@ -1,0 +1,25 @@
+$kind: http-request
+description: |-
+  Admins: resolve or reopen (the reporter is told)
+
+  **Access:** Staff sign-in (permission: `incidents`)
+
+  **Code:** `backend/routes/incidentRoutes.js:127`
+url: "{{base_url}}/api/admin/incidents/:id"
+method: PATCH
+headers:
+  Content-Type: application/json
+pathVariables:
+  id: "{{incident_id}}"
+body:
+  type: json
+  content: |-
+    {
+      "message": "Example message",
+      "status": "resolved"
+    }
+auth:
+  type: bearer
+  credentials:
+    token: "{{admin_token}}"
+order: 4000

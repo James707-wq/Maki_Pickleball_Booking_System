@@ -1,0 +1,24 @@
+$kind: http-request
+description: |-
+  Turns a promo code on or off
+
+  **Access:** Staff sign-in (permission: `promotions`)
+
+  **Code:** `backend/routes/adminOpsRoutes.js:377`
+url: "{{base_url}}/api/admin/promotions/:id/active"
+method: PATCH
+headers:
+  Content-Type: application/json
+pathVariables:
+  id: "{{promotion_id}}"
+body:
+  type: json
+  content: |-
+    {
+      "active": true
+    }
+auth:
+  type: bearer
+  credentials:
+    token: "{{admin_token}}"
+order: 18000

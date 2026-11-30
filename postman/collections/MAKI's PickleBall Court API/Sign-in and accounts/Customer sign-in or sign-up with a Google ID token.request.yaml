@@ -1,0 +1,20 @@
+$kind: http-request
+description: |-
+  Customer sign-in or sign-up with a Google ID token
+
+  **Access:** Public
+
+  **Code:** `backend/routes/authRoutes.js:375`
+url: "{{base_url}}/api/auth/google"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "credential": "<Google ID token>"
+    }
+auth:
+  type: noauth
+order: 7000

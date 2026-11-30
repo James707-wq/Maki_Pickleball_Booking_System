@@ -1,0 +1,26 @@
+$kind: http-request
+description: |-
+  Books a court slot (pending until staff approve it); optional promo code
+
+  **Access:** Customer sign-in
+  **Feature:** UF-116, UF-117, UF-120, UF-121
+  **Code:** `backend/routes/bookingRoutes.js:92`
+url: "{{base_url}}/api/bookings"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "captchaToken": "",
+      "promoCode": "",
+      "courtId": "{{court_id}}",
+      "date": "{{date}}",
+      "startTime": "09:00"
+    }
+auth:
+  type: bearer
+  credentials:
+    token: "{{customer_token}}"
+order: 3000

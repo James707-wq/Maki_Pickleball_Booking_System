@@ -310,9 +310,32 @@ router.patch('/:id/reschedule', async (req, res) => {
     const court = await Court.findById(targetCourtId);
     if (!court) return res.status(404).json({ success: false, message: 'Court not found' });
 
+    // the same slot would only send a confirmed booking back to "waiting for approval"
+    const sameCourt = String(court._id) === String(booking.court);
+    if (sameCourt && targetDate === U.toDateStr(booking.date) && targetStart === booking.startTime) {
+      return res.status(400).json({ success: false, message: 'That is already the date, time and court of this booking. Pick a different one.' });
+    }
+
     const check = await U.validateSlot(court, targetDate, targetStart, { excludeBookingId: booking._id });
     if (!check.ok) {
       return res.status(check.code).json({ success: false, message: check.message });
+    }
+
+    // The price follows the new court, like when staff move a booking (with the same promo applied to it).
+    // A paid booking can't change price here: the difference has to be settled at the front desk.
+    const feeBefore = booking.totalFee;
+    let totalFee = booking.totalFee;
+    let discount = booking.discount || 0;
+    if (!sameCourt && check.totalFee !== booking.totalFee + discount) {
+      const promo = booking.promoCode ? await Promotion.findOne({ code: booking.promoCode }) : null;
+      discount = promo ? promo.discountFor(check.totalFee) : Math.min(discount, check.totalFee);
+      totalFee = check.totalFee - discount;
+      if (totalFee !== feeBefore && booking.paymentStatus !== 'pending') {
+        return res.status(409).json({
+          success: false,
+          message: `${court.name} costs ${P.peso(totalFee)} for this time, and this booking is already paid (${P.peso(feeBefore)}). Ask the facility to move it, or pick a time on ${booking.courtName}.`,
+        });
+      }
     }
     // AF-136: the new time follows the same booking rules as a new booking
     const ruleProblem = P.bookingProblem(rules, new Date(check.bookingDate.getTime() + check.startMin * 60000));
@@ -326,9 +349,11 @@ router.patch('/:id/reschedule', async (req, res) => {
       return res.status(409).json({ success: false, message: `You already have booking ${ownClash.referenceNumber} at that date and time. Please choose another time.` });
     }
 
+    // everything this changes, so an undo puts the booking back exactly (a confirmed one stays confirmed)
     const before = {
       court: booking.court, courtName: booking.courtName, date: booking.date, startTime: booking.startTime,
-      endTime: booking.endTime, statusChangedAt: booking.statusChangedAt, statusChangedBy: booking.statusChangedBy,
+      endTime: booking.endTime, status: booking.status, totalFee: booking.totalFee, discount: booking.discount || 0,
+      statusChangedAt: booking.statusChangedAt, statusChangedBy: booking.statusChangedBy,
       statusReason: booking.statusReason, reminderSentAt: booking.reminderSentAt,
     };
 
@@ -337,6 +362,8 @@ router.patch('/:id/reschedule', async (req, res) => {
     booking.date = check.bookingDate;
     booking.startTime = targetStart;
     booking.endTime = check.endTime;
+    booking.totalFee = totalFee;
+    booking.discount = discount;
     booking.status = 'pending'; // a new time needs approval again
     booking.reminderSentAt = undefined;
     booking.statusChangedAt = new Date();
@@ -347,10 +374,11 @@ router.patch('/:id/reschedule', async (req, res) => {
     // the target court's schedule must not have changed since we checked the slot
     await U.commitScheduleOrUndo(court, () => Booking.updateOne({ _id: booking._id, writeTS: booking.writeTS }, { $set: before }));
 
-    await U.notify(req.user._id, `Your booking ${booking.referenceNumber} was rescheduled to ${court.name} on ${targetDate} at ${targetStart}. It will be confirmed once the facility approves the new time.`);
-    await U.notifyStaff(`Schedule change: ${req.user.firstName} ${req.user.lastName} moved booking ${booking.referenceNumber} from ${before.courtName}, ${U.toDateStr(before.date)} ${before.startTime} to ${court.name}, ${targetDate} ${targetStart}. It is waiting for approval again.`,
+    const feeNote = totalFee !== feeBefore ? ` The fee is now ${P.peso(totalFee)} (it was ${P.peso(feeBefore)}).` : '';
+    await U.notify(req.user._id, `Your booking ${booking.referenceNumber} was rescheduled to ${court.name} on ${targetDate} at ${targetStart}. It will be confirmed once the facility approves the new time.${feeNote}`);
+    await U.notifyStaff(`Schedule change: ${req.user.firstName} ${req.user.lastName} moved booking ${booking.referenceNumber} from ${before.courtName}, ${U.toDateStr(before.date)} ${before.startTime} to ${court.name}, ${targetDate} ${targetStart}. It is waiting for approval again.${feeNote}`,
       'bookings', { link: `#/bookings?q=${booking.referenceNumber}` });
-    res.json({ success: true, booking });
+    res.json({ success: true, booking, feeChanged: totalFee !== feeBefore });
   } catch (err) {
     handleError(res, err);
   }

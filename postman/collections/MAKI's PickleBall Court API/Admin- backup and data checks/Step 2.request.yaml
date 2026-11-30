@@ -1,0 +1,23 @@
+$kind: http-request
+description: |-
+  Step 2: downloads the backup, confirmed with the one-time code
+
+  **Access:** Staff sign-in (permission: `data`)
+
+  **Code:** `backend/routes/backupRoutes.js:133`
+url: "{{base_url}}/api/admin/backups/download"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "challengeId": "{{challenge_id}}",
+      "otp": "{{otp}}"
+    }
+auth:
+  type: bearer
+  credentials:
+    token: "{{admin_token}}"
+order: 7000

@@ -78,11 +78,17 @@
 
     Integrations.mountGoogle(document.getElementById('googleBox'), document.getElementById('googleBtn'), {
       text: 'continue_with',
-      onCredential: async (credential) => {
+      onCredential: async (result) => {
         busy(true, 'Signing in with Google…');
-        try { goIn((await apiRequest('/auth/google', { method: 'POST', body: { credential } })).token); }
+        try {
+          const token = typeof result === 'string'
+            ? (await apiRequest('/auth/google', { method: 'POST', body: { credential: result } })).token
+            : result.token;
+          goIn(token);
+        }
         catch (err) { busy(false); showMsg(msg, err.message); }
       },
+      onError: (message) => showMsg(msg, message),
     });
 
     document.getElementById('loginForm').addEventListener('input', () => { msg.className = 'msg'; msg.textContent = ''; });

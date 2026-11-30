@@ -1,0 +1,14 @@
+$kind: http-request
+description: |-
+  Signs out: ends this session on the server, so its token stops working at once
+
+  **Access:** Customer sign-in
+  **Feature:** AF-144
+  **Code:** `backend/routes/authRoutes.js:409`
+url: "{{base_url}}/api/auth/logout"
+method: POST
+auth:
+  type: bearer
+  credentials:
+    token: "{{customer_token}}"
+order: 8000

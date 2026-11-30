@@ -1,0 +1,16 @@
+$kind: http-request
+description: |-
+  One booking by its reference number
+
+  **Access:** API token (scope: `bookings:read`)
+
+  **Code:** `backend/routes/apiV1Routes.js:107`
+url: "{{base_url}}/api/v1/bookings/:reference"
+method: GET
+pathVariables:
+  reference: "{{reference}}"
+auth:
+  type: bearer
+  credentials:
+    token: "{{vault:pickleball-api-token}}"
+order: 5000

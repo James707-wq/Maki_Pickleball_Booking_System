@@ -1,0 +1,14 @@
+$kind: http-request
+description: |-
+  My help requests + who the administrators are
+
+  **Access:** Staff sign-in (permission: `dashboard`)
+
+  **Code:** `backend/routes/helpRoutes.js:36`
+url: "{{base_url}}/api/admin/help/mine"
+method: GET
+auth:
+  type: bearer
+  credentials:
+    token: "{{admin_token}}"
+order: 1000

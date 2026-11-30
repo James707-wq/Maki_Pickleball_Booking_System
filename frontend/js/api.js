@@ -1,6 +1,38 @@
 // Shared fetch helper for the whole frontend
 const API_BASE = window.API_ROOT || '/api';
 
+// What the login page tells someone whose sign-in ended. The session messages are already plain; the
+// server's older "Not authorized, ..." refusals get a sentence a customer can act on.
+function signedOutReason(message) {
+  const m = String(message || '');
+  if (/account is deactivated/i.test(m)) return 'This account is deactivated. Please contact the facility.';
+  if (/password was changed/i.test(m)) return 'Your password was changed. Please sign in with the new password.';
+  if (/no longer exists/i.test(m)) return 'This account no longer exists.';
+  if (!m || /^Not authorized/i.test(m)) return 'Your sign-in has ended. Please sign in again.';
+  return m;
+}
+
+// One trip to the login page at a time. Without this, a page opened while signed out (a bookmark, a link in an
+// email, Back after logging out) kept calling the API, and every 401 started another redirect that cancelled the
+// one before it. replace(): Back does not return to the page that just sent the visitor away.
+let leavingForSignIn = false;
+// The page-change animation (@view-transition in css/style.css) cannot run from a page that is sent away before it
+// has been drawn; the browser then reports the aborted animation as an uncaught error. Skip it for this redirect.
+window.addEventListener('pageswap', (e) => {
+  const vt = leavingForSignIn && e.viewTransition;
+  if (!vt) return;
+  [vt.ready, vt.finished, vt.updateCallbackDone].forEach((p) => { if (p) p.catch(() => {}); });
+  vt.skipTransition();
+});
+function goToSignIn(reason) {
+  if (!leavingForSignIn) {
+    leavingForSignIn = true;
+    if (reason) { try { sessionStorage.setItem('signedOutReason', reason); } catch (e) { /* storage off */ } }
+    window.location.replace('index.html');
+  }
+  return new Promise(() => {}); // never settles: the page is going away, so it shows no error meanwhile
+}
+
 // version: the record's writeTS as it was shown on screen. The server refuses the change (409
 // WRITE_CONFLICT) if someone else changed the record since, instead of silently overwriting it.
 async function apiRequest(path, { method = 'GET', body, auth = false, version } = {}) {
@@ -8,7 +40,8 @@ async function apiRequest(path, { method = 'GET', body, auth = false, version } 
   if (version) headers['If-Match'] = `"${new Date(version).toISOString()}"`;
   if (auth) {
     const token = localStorage.getItem('token');
-    if (token) headers.Authorization = `Bearer ${token}`;
+    if (!token) return goToSignIn(); // not signed in on this device: nothing to ask the server
+    headers.Authorization = `Bearer ${token}`;
   }
 
   const res = await fetch(`${API_BASE}${path}`, {
@@ -21,9 +54,8 @@ async function apiRequest(path, { method = 'GET', body, auth = false, version } 
   try { data = await res.json(); } catch (e) { /* not JSON */ }
   if (res.status === 401 && auth) {
     // the sign-in has ended (signed out on another device, expired, or ended by the facility): sign in again
-    try { sessionStorage.setItem('signedOutReason', data.message || 'Please sign in again.'); } catch (e) { /* storage off */ }
     localStorage.removeItem('token');
-    window.location.href = 'index.html';
+    return goToSignIn(signedOutReason(data.message));
   }
   if (!res.ok || data.success === false) {
     const err = new Error(data.message || 'Something went wrong');
@@ -39,10 +71,11 @@ function showMsg(el, text, type = 'error') {
   el.className = `msg ${type}`;
 }
 
+// Pages that need a sign-in call this first. A visitor who never signed in gets no "signed out" notice.
 function requireAuth() {
-  if (!localStorage.getItem('token')) {
-    window.location.href = 'index.html';
-  }
+  if (localStorage.getItem('token')) return true;
+  goToSignIn();
+  return false;
 }
 
 // remote: also end the session on the server (AF-144), so the token stops working everywhere, not just here

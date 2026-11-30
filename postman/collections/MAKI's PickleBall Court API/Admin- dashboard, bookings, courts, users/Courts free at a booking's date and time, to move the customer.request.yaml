@@ -1,0 +1,16 @@
+$kind: http-request
+description: |-
+  Courts free at a booking's date and time, to move the customer
+
+  **Access:** Staff sign-in (permission: `bookings`)
+  **Feature:** SF-123
+  **Code:** `backend/routes/adminRoutes.js:954`
+url: "{{base_url}}/api/admin/bookings/:id/courts"
+method: GET
+pathVariables:
+  id: "{{booking_id}}"
+auth:
+  type: bearer
+  credentials:
+    token: "{{admin_token}}"
+order: 25000

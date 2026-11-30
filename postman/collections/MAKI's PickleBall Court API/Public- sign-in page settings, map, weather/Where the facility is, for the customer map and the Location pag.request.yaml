@@ -1,0 +1,13 @@
+$kind: http-request
+name: Where the facility is, for the customer map and the Location page
+description: |-
+  Where the facility is, for the customer map and the Location page
+
+  **Access:** Public
+
+  **Code:** `backend/routes/publicIntegrationRoutes.js:28`
+url: "{{base_url}}/api/facility"
+method: GET
+auth:
+  type: noauth
+order: 2000

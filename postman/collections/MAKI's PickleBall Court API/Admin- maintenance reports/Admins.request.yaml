@@ -1,0 +1,25 @@
+$kind: http-request
+description: |-
+  Admins: set in progress / fixed (the reporter is told)
+
+  **Access:** Staff sign-in (permission: `maintenance`)
+
+  **Code:** `backend/routes/maintenanceRoutes.js:96`
+url: "{{base_url}}/api/admin/maintenance/:id"
+method: PATCH
+headers:
+  Content-Type: application/json
+pathVariables:
+  id: "{{maintenance_id}}"
+body:
+  type: json
+  content: |-
+    {
+      "message": "Example message",
+      "status": "fixed"
+    }
+auth:
+  type: bearer
+  credentials:
+    token: "{{admin_token}}"
+order: 4000

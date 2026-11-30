@@ -1,0 +1,28 @@
+$kind: http-request
+description: |-
+  Edits a court's details, slot length and hours
+
+  **Access:** Staff sign-in (permission: `courts.manage`)
+  **Feature:** AF-109, AF-113
+  **Code:** `backend/routes/adminRoutes.js:393`
+url: "{{base_url}}/api/admin/courts/:id"
+method: PUT
+headers:
+  Content-Type: application/json
+pathVariables:
+  id: "{{court_id}}"
+body:
+  type: json
+  content: |-
+    {
+      "openTime": "06:00",
+      "closeTime": "22:00",
+      "slotDurationMinutes": 60,
+      "facilities": "Lights, Benches",
+      "name": "Example name"
+    }
+auth:
+  type: bearer
+  credentials:
+    token: "{{admin_token}}"
+order: 11000

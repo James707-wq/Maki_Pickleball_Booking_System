@@ -1,0 +1,26 @@
+$kind: http-request
+description: |-
+  Edits the user's name, phone, avatar and email preference
+
+  **Access:** Customer sign-in
+  **Feature:** UF-106, AF-103
+  **Code:** `backend/routes/userRoutes.js:44`
+url: "{{base_url}}/api/users/profile"
+method: PUT
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "notifyEmail": "",
+      "firstName": "Juan",
+      "lastName": "Dela Cruz",
+      "phone": "09171234567",
+      "avatar": ""
+    }
+auth:
+  type: bearer
+  credentials:
+    token: "{{customer_token}}"
+order: 2000

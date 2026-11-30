@@ -1,0 +1,33 @@
+$kind: http-request
+description: |-
+  Bookings in a date range, filtered by status or court (email and mobile need customers:read)
+
+  **Access:** API token (scope: `bookings:read`)
+
+  **Code:** `backend/routes/apiV1Routes.js:80`
+url: "{{base_url}}/api/v1/bookings"
+method: GET
+queryParams:
+  - key: from
+    value: "{{date}}"
+    disabled: true
+  - key: to
+    value: "{{date}}"
+    disabled: true
+  - key: status
+    value: confirmed
+    disabled: true
+  - key: court
+    value: ""
+    disabled: true
+  - key: limit
+    value: "20"
+    disabled: true
+  - key: page
+    value: "1"
+    disabled: true
+auth:
+  type: bearer
+  credentials:
+    token: "{{vault:pickleball-api-token}}"
+order: 4000

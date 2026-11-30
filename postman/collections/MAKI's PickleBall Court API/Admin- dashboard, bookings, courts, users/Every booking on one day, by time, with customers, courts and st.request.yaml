@@ -1,0 +1,22 @@
+$kind: http-request
+name: Every booking on one day, by time, with customers, courts and statuses
+description: |-
+  Every booking on one day, by time, with customers, courts and statuses
+
+  **Access:** Staff sign-in (permission: `schedule.view or bookings`)
+  **Feature:** SF-124
+  **Code:** `backend/routes/adminRoutes.js:977`
+url: "{{base_url}}/api/admin/daily"
+method: GET
+queryParams:
+  - key: date
+    value: "{{date}}"
+    disabled: true
+  - key: all
+    value: ""
+    disabled: true
+auth:
+  type: bearer
+  credentials:
+    token: "{{admin_token}}"
+order: 26000

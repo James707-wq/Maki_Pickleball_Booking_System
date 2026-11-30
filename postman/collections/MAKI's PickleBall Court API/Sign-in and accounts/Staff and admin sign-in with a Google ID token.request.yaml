@@ -1,0 +1,20 @@
+$kind: http-request
+description: |-
+  Staff and admin sign-in with a Google ID token (existing, active staff accounts only)
+
+  **Access:** Public
+
+  **Code:** `backend/routes/authRoutes.js:345`
+url: "{{base_url}}/api/auth/admin-google"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "credential": "<Google ID token>"
+    }
+auth:
+  type: noauth
+order: 6000

@@ -1,0 +1,25 @@
+$kind: http-request
+description: |-
+  Ask the administrators (they are alerted)
+
+  **Access:** Staff sign-in (permission: `dashboard`)
+
+  **Code:** `backend/routes/helpRoutes.js:48`
+url: "{{base_url}}/api/admin/help"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "subject": "",
+      "message": "Example message",
+      "topic": "",
+      "urgent": ""
+    }
+auth:
+  type: bearer
+  credentials:
+    token: "{{admin_token}}"
+order: 2000

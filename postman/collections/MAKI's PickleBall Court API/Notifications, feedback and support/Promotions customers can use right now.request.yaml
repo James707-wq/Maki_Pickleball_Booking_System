@@ -1,0 +1,14 @@
+$kind: http-request
+description: |-
+  Promotions customers can use right now
+
+  **Access:** Customer sign-in
+  **Feature:** UF-131
+  **Code:** `backend/routes/engageRoutes.js:71`
+url: "{{base_url}}/api/promotions"
+method: GET
+auth:
+  type: bearer
+  credentials:
+    token: "{{customer_token}}"
+order: 5000

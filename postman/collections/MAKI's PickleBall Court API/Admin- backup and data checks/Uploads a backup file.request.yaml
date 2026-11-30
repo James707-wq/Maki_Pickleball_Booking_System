@@ -1,0 +1,19 @@
+$kind: http-request
+description: |-
+  Uploads a backup file (the .json backup is the request body); it is checked, then saved
+
+  **Access:** Staff sign-in (permission: `data`)
+
+  **Code:** `backend/routes/backupRoutes.js:83`
+url: "{{base_url}}/api/admin/backups/upload"
+method: POST
+headers:
+  Content-Type: application/octet-stream
+body:
+  type: file
+  content: {}
+auth:
+  type: bearer
+  credentials:
+    token: "{{admin_token}}"
+order: 4000

@@ -1,0 +1,18 @@
+$kind: http-request
+description: |-
+  Reports, newest first, with counts per status
+
+  **Access:** Staff sign-in (permission: `dashboard`)
+
+  **Code:** `backend/routes/maintenanceRoutes.js:33`
+url: "{{base_url}}/api/admin/maintenance"
+method: GET
+queryParams:
+  - key: status
+    value: fixed
+    disabled: true
+auth:
+  type: bearer
+  credentials:
+    token: "{{admin_token}}"
+order: 1000

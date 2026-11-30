@@ -1,0 +1,14 @@
+$kind: http-request
+description: |-
+  The signed-in staff member and what their role may do
+
+  **Access:** Staff sign-in (permission: `dashboard`)
+  **Feature:** AF-101, AF-103
+  **Code:** `backend/routes/adminRoutes.js:46`
+url: "{{base_url}}/api/admin/me"
+method: GET
+auth:
+  type: bearer
+  credentials:
+    token: "{{admin_token}}"
+order: 1000

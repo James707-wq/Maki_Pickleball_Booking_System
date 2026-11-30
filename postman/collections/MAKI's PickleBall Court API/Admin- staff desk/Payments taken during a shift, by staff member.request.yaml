@@ -1,0 +1,27 @@
+$kind: http-request
+description: |-
+  Payments taken during a shift, by staff member
+
+  **Access:** Staff sign-in (permission: `payments`)
+  **Feature:** SF-132
+  **Code:** `backend/routes/staffDeskRoutes.js:167`
+url: "{{base_url}}/api/admin/shift-payments"
+method: GET
+queryParams:
+  - key: date
+    value: "{{date}}"
+    disabled: true
+  - key: from
+    value: "{{date}}"
+    disabled: true
+  - key: to
+    value: "{{date}}"
+    disabled: true
+  - key: mine
+    value: ""
+    disabled: true
+auth:
+  type: bearer
+  credentials:
+    token: "{{admin_token}}"
+order: 4000

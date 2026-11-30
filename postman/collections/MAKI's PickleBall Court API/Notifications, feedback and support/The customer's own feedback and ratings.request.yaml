@@ -1,0 +1,14 @@
+$kind: http-request
+description: |-
+  The customer's own feedback and ratings
+
+  **Access:** Customer sign-in
+
+  **Code:** `backend/routes/engageRoutes.js:118`
+url: "{{base_url}}/api/feedback/mine"
+method: GET
+auth:
+  type: bearer
+  credentials:
+    token: "{{customer_token}}"
+order: 8000

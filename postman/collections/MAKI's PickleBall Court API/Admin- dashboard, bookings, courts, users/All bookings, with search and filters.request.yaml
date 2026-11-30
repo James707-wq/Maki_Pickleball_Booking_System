@@ -1,0 +1,42 @@
+$kind: http-request
+description: |-
+  All bookings, with search and filters
+
+  **Access:** Staff sign-in (permission: `bookings`)
+  **Feature:** AF-115
+  **Code:** `backend/routes/adminRoutes.js:731`
+url: "{{base_url}}/api/admin/bookings"
+method: GET
+queryParams:
+  - key: page
+    value: "1"
+    disabled: true
+  - key: limit
+    value: "20"
+    disabled: true
+  - key: format
+    value: json
+    disabled: true
+  - key: status
+    value: confirmed
+    disabled: true
+  - key: payment
+    value: ""
+    disabled: true
+  - key: courtId
+    value: "{{court_id}}"
+    disabled: true
+  - key: date
+    value: "{{date}}"
+    disabled: true
+  - key: q
+    value: ""
+    disabled: true
+  - key: time
+    value: ""
+    disabled: true
+auth:
+  type: bearer
+  credentials:
+    token: "{{admin_token}}"
+order: 20000

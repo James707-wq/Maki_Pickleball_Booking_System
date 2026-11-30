@@ -1,0 +1,24 @@
+$kind: http-request
+description: |-
+  Changes a support issue's status
+
+  **Access:** Staff sign-in (permission: `issues`)
+
+  **Code:** `backend/routes/adminOpsRoutes.js:460`
+url: "{{base_url}}/api/admin/issues/:id"
+method: PATCH
+headers:
+  Content-Type: application/json
+pathVariables:
+  id: "{{issue_id}}"
+body:
+  type: json
+  content: |-
+    {
+      "status": "resolved"
+    }
+auth:
+  type: bearer
+  credentials:
+    token: "{{admin_token}}"
+order: 24000

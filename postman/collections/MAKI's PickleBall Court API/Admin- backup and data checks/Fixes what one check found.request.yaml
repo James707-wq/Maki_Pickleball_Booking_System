@@ -1,0 +1,16 @@
+$kind: http-request
+description: |-
+  Fixes what one check found
+
+  **Access:** Staff sign-in (permission: `data`)
+
+  **Code:** `backend/routes/backupRoutes.js:187`
+url: "{{base_url}}/api/admin/data/checks/:id/fix"
+method: POST
+pathVariables:
+  id: "{{check_id}}"
+auth:
+  type: bearer
+  credentials:
+    token: "{{admin_token}}"
+order: 11000

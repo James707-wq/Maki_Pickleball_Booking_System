@@ -1,0 +1,24 @@
+$kind: http-request
+description: |-
+  Sends a new one-time code for a backup action
+
+  **Access:** Staff sign-in (permission: `data`)
+
+  **Code:** `backend/routes/backupRoutes.js:113`
+url: "{{base_url}}/api/admin/backups/verify/resend"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "action": "in",
+      "challengeId": "{{challenge_id}}",
+      "otp": "{{otp}}"
+    }
+auth:
+  type: bearer
+  credentials:
+    token: "{{admin_token}}"
+order: 6000

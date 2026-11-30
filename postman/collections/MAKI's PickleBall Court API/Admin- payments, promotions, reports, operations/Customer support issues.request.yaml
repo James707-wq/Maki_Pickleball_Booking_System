@@ -1,0 +1,18 @@
+$kind: http-request
+description: |-
+  Customer support issues
+
+  **Access:** Staff sign-in (permission: `issues`)
+  **Feature:** AF-129
+  **Code:** `backend/routes/adminOpsRoutes.js:433`
+url: "{{base_url}}/api/admin/issues"
+method: GET
+queryParams:
+  - key: status
+    value: resolved
+    disabled: true
+auth:
+  type: bearer
+  credentials:
+    token: "{{admin_token}}"
+order: 22000

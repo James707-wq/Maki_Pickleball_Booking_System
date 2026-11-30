@@ -1,0 +1,18 @@
+$kind: http-request
+description: |-
+  A day's confirmed bookings for check-in at the desk
+
+  **Access:** Staff sign-in (permission: `checkins`)
+  **Feature:** AF-130
+  **Code:** `backend/routes/adminOpsRoutes.js:473`
+url: "{{base_url}}/api/admin/checkins"
+method: GET
+queryParams:
+  - key: date
+    value: "{{date}}"
+    disabled: true
+auth:
+  type: bearer
+  credentials:
+    token: "{{admin_token}}"
+order: 25000

@@ -1,0 +1,27 @@
+$kind: http-request
+description: |-
+  Sign-in attempts, filtered by result, portal, date or a search
+
+  **Access:** Staff sign-in (permission: `logins`)
+
+  **Code:** `backend/routes/adminOpsRoutes.js:770`
+url: "{{base_url}}/api/admin/logins"
+method: GET
+queryParams:
+  - key: result
+    value: ""
+    disabled: true
+  - key: portal
+    value: customer
+    disabled: true
+  - key: date
+    value: "{{date}}"
+    disabled: true
+  - key: q
+    value: ""
+    disabled: true
+auth:
+  type: bearer
+  credentials:
+    token: "{{admin_token}}"
+order: 33000

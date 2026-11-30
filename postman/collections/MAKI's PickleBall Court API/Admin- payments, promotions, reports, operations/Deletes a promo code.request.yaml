@@ -1,0 +1,16 @@
+$kind: http-request
+description: |-
+  Deletes a promo code
+
+  **Access:** Staff sign-in (permission: `promotions`)
+
+  **Code:** `backend/routes/adminOpsRoutes.js:387`
+url: "{{base_url}}/api/admin/promotions/:id"
+method: DELETE
+pathVariables:
+  id: "{{promotion_id}}"
+auth:
+  type: bearer
+  credentials:
+    token: "{{admin_token}}"
+order: 19000

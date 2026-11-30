@@ -1,0 +1,22 @@
+$kind: http-request
+description: |-
+  Checks a customer in from their QR code or booking reference
+
+  **Access:** Staff sign-in (permission: `checkins`)
+
+  **Code:** `backend/routes/adminOpsRoutes.js:532`
+url: "{{base_url}}/api/admin/checkins/scan"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "code": "MKI-XXXXXX-XXXX"
+    }
+auth:
+  type: bearer
+  credentials:
+    token: "{{admin_token}}"
+order: 27000

@@ -1,0 +1,26 @@
+$kind: http-request
+description: |-
+  Edits an announcement
+
+  **Access:** Staff sign-in (permission: `announcements`)
+
+  **Code:** `backend/routes/adminOpsRoutes.js:307`
+url: "{{base_url}}/api/admin/announcements/:id"
+method: PUT
+headers:
+  Content-Type: application/json
+pathVariables:
+  id: "{{announcement_id}}"
+body:
+  type: json
+  content: |-
+    {
+      "title": "Example title",
+      "body": "Example text",
+      "audience": "customers"
+    }
+auth:
+  type: bearer
+  credentials:
+    token: "{{admin_token}}"
+order: 12000

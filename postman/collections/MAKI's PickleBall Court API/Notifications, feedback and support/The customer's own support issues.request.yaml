@@ -1,0 +1,14 @@
+$kind: http-request
+description: |-
+  The customer's own support issues
+
+  **Access:** Customer sign-in
+
+  **Code:** `backend/routes/engageRoutes.js:152`
+url: "{{base_url}}/api/issues/mine"
+method: GET
+auth:
+  type: bearer
+  credentials:
+    token: "{{customer_token}}"
+order: 11000

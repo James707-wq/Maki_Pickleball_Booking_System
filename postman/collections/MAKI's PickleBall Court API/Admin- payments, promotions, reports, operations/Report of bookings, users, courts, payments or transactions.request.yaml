@@ -1,0 +1,20 @@
+$kind: http-request
+description: |-
+  Report of bookings, users, courts, payments or transactions (JSON or CSV)
+
+  **Access:** Staff sign-in (permission: `reports`)
+
+  **Code:** `backend/routes/adminOpsRoutes.js:682`
+url: "{{base_url}}/api/admin/reports/:type"
+method: GET
+queryParams:
+  - key: format
+    value: json
+    disabled: true
+pathVariables:
+  type: "{{type}}"
+auth:
+  type: bearer
+  credentials:
+    token: "{{admin_token}}"
+order: 32000

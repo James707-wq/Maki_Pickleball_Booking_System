@@ -1,0 +1,21 @@
+$kind: http-request
+description: |-
+  Daily report: the day's reservations and court usage hour by hour (or CSV)
+
+  **Access:** Staff sign-in (permission: `reports.daily`)
+  **Feature:** SF-131, SF-133
+  **Code:** `backend/routes/staffDeskRoutes.js:68`
+url: "{{base_url}}/api/admin/day-report"
+method: GET
+queryParams:
+  - key: date
+    value: "{{date}}"
+    disabled: true
+  - key: format
+    value: json
+    disabled: true
+auth:
+  type: bearer
+  credentials:
+    token: "{{admin_token}}"
+order: 3000

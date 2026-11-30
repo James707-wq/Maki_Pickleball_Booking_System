@@ -1,0 +1,14 @@
+$kind: http-request
+description: |-
+  All promo codes
+
+  **Access:** Staff sign-in (permission: `promotions`)
+
+  **Code:** `backend/routes/adminOpsRoutes.js:352`
+url: "{{base_url}}/api/admin/promotions"
+method: GET
+auth:
+  type: bearer
+  credentials:
+    token: "{{admin_token}}"
+order: 15000

@@ -1,0 +1,12 @@
+$kind: http-request
+description: |-
+  Where the caller stands with each rate limit (not counted itself)
+
+  **Access:** Public
+
+  **Code:** `backend/middleware/rateLimits.js:185`
+url: "{{base_url}}/api/rate-limit"
+method: GET
+auth:
+  type: noauth
+order: 1000

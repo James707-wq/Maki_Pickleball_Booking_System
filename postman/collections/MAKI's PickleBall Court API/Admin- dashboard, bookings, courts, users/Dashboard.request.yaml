@@ -1,0 +1,14 @@
+$kind: http-request
+description: |-
+  Dashboard: today's bookings, approvals and payments waiting, courts in use, check-ins, issues
+
+  **Access:** Staff sign-in (permission: `dashboard`)
+  **Feature:** AF-102
+  **Code:** `backend/routes/adminRoutes.js:62`
+url: "{{base_url}}/api/admin/dashboard"
+method: GET
+auth:
+  type: bearer
+  credentials:
+    token: "{{admin_token}}"
+order: 2000

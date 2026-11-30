@@ -15,10 +15,16 @@ const pemOnOneLine = () => crypto.generateKeyPairSync('rsa', { modulusLength: 20
   .export({ type: 'pkcs8', format: 'pem' }).replace(/\n/g, '\\n'); // as it is written in backend/.env
 
 test('Google client IDs: a client secret pasted by mistake, a wrong value, the same ID twice', () => {
-  assert.deepEqual(problems({ GOOGLE_CLIENT_ID: ID, CUSTOM_GOOGLE_CLIENT_ID: OTHER_ID }), []);
+  assert.deepEqual(problems({
+    GOOGLE_CLIENT_ID: ID, GOOGLE_CLIENT_SECRET: 'staff-secret',
+    CUSTOM_GOOGLE_CLIENT_ID: OTHER_ID, CUSTOM_GOOGLE_CLIENT_SECRET: 'customer-secret',
+  }), []);
   assert.ok(has(problems({ CUSTOM_GOOGLE_CLIENT_ID: 'GOCSPX-AbCdEfGhIjKlMnOp' }), /^CUSTOM_GOOGLE_CLIENT_ID is a client secret \(it starts with GOCSPX-\)/));
   assert.ok(has(problems({ GOOGLE_CLIENT_ID: '627692837898' }), /^GOOGLE_CLIENT_ID should be a client ID ending in \.apps\.googleusercontent\.com/));
   assert.ok(has(problems({ GOOGLE_CLIENT_ID: ID, CUSTOM_GOOGLE_CLIENT_ID: ID }), /CUSTOM_GOOGLE_CLIENT_ID is the same as GOOGLE_CLIENT_ID/));
+  assert.ok(has(problems({ GOOGLE_CLIENT_ID: ID }), /GOOGLE_CLIENT_ID needs GOOGLE_CLIENT_SECRET/));
+  assert.ok(has(problems({ GOOGLE_CALLBACK_URL: 'http://example.com/api/auth/google/callback' }), /must use https:\/\/ except for localhost/));
+  assert.ok(has(problems({ GOOGLE_AUTH_CALLS_PER_MINUTE: '0' }), /must be a whole number from 1 to 1000/));
 });
 
 test('Google Calendar: all three keys, a readable private key, a service account email', () => {

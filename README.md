@@ -140,9 +140,9 @@ and **My account**.
 - To add or rename entries, edit the `NAV` list near the top of `frontend/js/admin.js`.
 
 ### Integrations (admin)
-Each one is optional. It runs only when its keys are in `backend/.env` (see the comments in
+Each one is optional. It runs only when its credentials are configured (see the comments in
 `backend/.env.example` for where to get them) **and** it is switched on under admin -> **Integrations**
-(sidebar), where admins can turn each one on or off without restarting the server.
+(sidebar). Credentials can be entered in that page or kept in `backend/.env`.
 
 **Customers use them too, but only admins can change them.** The same switches control the customer site:
 Google sign-in / sign-up on `index.html` and `register.html` (`POST /api/auth/google`; a new email gets a customer
@@ -189,10 +189,36 @@ API: `POST /api/admin/integrations/verify` `{ switches, pin }` sends the code an
 `{ challengeId }`; `PUT /api/admin/security/pin` `{ password, pin }`.
 Code: `backend/utils/twoStep.js`, `backend/models/SecurityCode.js`, `backend/routes/securityRoutes.js`.
 
+#### Provider credentials in the admin panel
+On **Integrations**, use **Add credentials** or **Credentials** beside Google Sign-In, Google Calendar, Turnstile or
+Email. Enter credentials issued by the provider; blank fields keep their current values. Saved admin values are
+encrypted in MongoDB using a key derived from `JWT_SECRET`, take precedence over matching `backend/.env` values, and
+are never returned to the browser. The form shows only whether a value comes from the admin panel, `.env`, or is
+missing. Use **Use backend/.env** to remove all saved overrides for that integration. To ignore an individual `.env`
+value, select **Ignore this backend/.env value** for that field.
+
+Saving or clearing credentials takes the security PIN and one-time code and alerts every admin. The pending challenge
+contains encrypted values. If `JWT_SECRET` changes, saved credentials cannot be decrypted; replace them or clear them
+to fall back to `.env`. Keep at least one working email configuration in `.env` before production so one-time codes
+can still be delivered when changing Email credentials in the admin panel. In development without email, codes are
+printed to the backend console.
+
+Before a code is sent, the server validates the submitted values and tests credentials with the provider where possible:
+Google Calendar uses a read-only event-list request, Resend uses a deliberately invalid send request that cannot send
+an email, and SMTP connects and authenticates without sending an email. Google Sign-In and Turnstile are format-checked only because live
+checks require an interactive Google sign-in or a completed Turnstile challenge. Provider checks are limited to five
+attempts per admin every 15 minutes; the general API rate limit also applies. A provider rejection or temporary
+connection failure prevents the credential change from proceeding.
+
+API: `POST /api/admin/integrations/credentials/verify` `{ service, values, clearFields, pin }` starts a change;
+`PUT /api/admin/integrations/credentials` `{ challengeId, otp }` applies it;
+`POST /api/admin/integrations/credentials/verify/resend` `{ challengeId }`. `service` is `googleSignIn`,
+`googleCalendar`, `turnstile` or `email`.
+
 **Reset to defaults** (button at the top of Integrations) turns every switch back to its default, which is on for
 every service, with the same PIN and one-time code. The dialog first lists what will change. Tick **Also remove the
-Custom API (webhook)** to delete its address, events and signing secret too. Keys in `backend/.env` are never touched,
-so a service without its keys stays "Not set up". The code applies exactly the reset that was shown: a switch someone
+Custom API (webhook)** to delete its address, events and signing secret too. Neither `.env` values nor provider
+credentials saved from Integrations are changed by reset. The code applies exactly the reset that was shown: a switch someone
 moves in the meantime is left alone. API: `GET /api/admin/integrations/reset` (what would change),
 `POST /api/admin/integrations/reset/verify` `{ pin, webhook }` (sends the code), `PUT /api/admin/integrations/reset`
 `{ challengeId, otp }` (applies it) and `POST /api/admin/integrations/reset/verify/resend` `{ challengeId }`.
@@ -234,16 +260,28 @@ the server's memory: they start over when it restarts.
 
 **API tokens (for other systems).** Another system (a spreadsheet, a door panel at the courts, the facility's own app)
 can call `/api/v1` with a token instead of a password. Admins make tokens under **Security → API tokens**: a name, what
-it may do, its own rate limit (per minute, hour or day, never more than `RATE_LIMIT_API` allows anyone) and an expiry
+it may do, its own rate limit (100 requests per minute by default; per minute, hour or day, never more than
+`RATE_LIMIT_API` allows) and an expiry
 (7, 30 or 90 days, a year, a date up to a year away, or never). The settings are **checked before anything is saved**:
 the form lists every problem first, then the admin confirms with the security PIN and a one-time code, and they are
 checked once more at the moment of saving. The token (`mkp_` + 43 characters) is **shown once**; the database keeps
 only its SHA-256 hash and first characters. Tokens can be revoked at once; making and revoking are audit-logged and
-every admin is alerted about new tokens.
+every admin is alerted about new tokens. Active token limits can be changed with the same PIN and one-time-code
+confirmation. **API reference:** `docs/api-endpoints.csv` lists every endpoint of the system (method, path, description,
+access, permission, feature code, fields, code location), and `postman/MAKI-PickleBall-Court-API.postman_collection.json`
+is a Postman collection of all of them (Postman → Import; set `customer_token` / `admin_token`, and keep the `mkp_` token
+in Postman Vault as `pickleball-api-token`). **Quick start** buttons fill in the New token form for common uses (Postman testing, a door panel, a
+bookings sheet); everything can still be changed. **Replace** on a token opens the form with its settings and, after the
+PIN and code, makes the new token and revokes the old one in one step (the new one first, so the system using it is
+never left without a working token). Days run from midnight Philippine time; minute and hour windows start on the clock. Each key's fixed-window usage counter is stored and atomically updated with its token record in MongoDB,
+so usage is shared across server instances and survives restarts. The dashboard shows requests used, remaining,
+percentage, window and reset time; the Explorer reports valid, invalid, expired, revoked, insufficient-scope and
+rate-limited results. The global `RATE_LIMIT_API` remains an additional app-wide/IP safeguard and sets the maximum
+per-key rate; raise it in `backend/.env` and restart the server before authorizing a higher integration quota.
 
 | Request (send `Authorization: Bearer mkp_...`) | Needs | Gives |
 |---|---|---|
-| `GET /api/v1/me` | any token | the token: name, permissions, rate limit, expiry |
+| `GET /api/v1/me` | any token | the token: name, permissions, rate limit, current usage, expiry |
 | `GET /api/v1/courts` | `courts:read` | courts, prices and opening hours |
 | `GET /api/v1/courts/:id/availability?date=YYYY-MM-DD` | `courts:read` | free and taken times on a day |
 | `GET /api/v1/bookings?from=&to=&status=&court=&page=&limit=` | `bookings:read` | bookings (at most 62 days, 100 a page); `customers:read` adds email and mobile |
@@ -251,18 +289,28 @@ every admin is alerted about new tokens.
 | `POST /api/v1/check-ins` `{ "code": "MKI-..." }` | `checkins:write` | checks a customer in by booking reference or QR code (same rules as the desk) |
 
 Bookings look the same as in the custom API's webhook events. Refusals: `401` `TOKEN_MISSING`, `TOKEN_INVALID`,
-`TOKEN_REVOKED` or `TOKEN_EXPIRED`; `403` `TOKEN_SCOPE`; `429` `RATE_LIMITED` with `Retry-After` (every answer carries
-`RateLimit` headers). Code: `backend/utils/apiTokens.js` (settings checks), `backend/middleware/apiToken.js`,
+`TOKEN_REVOKED` or `TOKEN_EXPIRED`; `403` `TOKEN_SCOPE`; `429` `RATE_LIMITED` with `Retry-After`. Every authenticated,
+authorized response carries `RateLimit-Limit`, `RateLimit-Remaining`, `RateLimit-Reset` and `RateLimit-Policy`; failed
+authentication and scope checks do not consume the per-token quota. Code: `backend/utils/apiTokens.js` (settings checks),
+`backend/middleware/apiToken.js`,
 `backend/routes/apiV1Routes.js`, `backend/routes/apiTokenAdminRoutes.js`; tests in `backend/tests/apitokens.test.js`.
+
+The admin API dashboard records authenticated API requests for analytics and activity. Records contain only the
+request timestamp, method, normalized endpoint, HTTP status and duration; token values, headers, query values,
+request/response bodies and IP addresses are not stored. Admins can choose a 7-, 15- or 30-day retention period
+(15 days by default); changing it updates expiries for existing records. Requests rejected before token
+authentication are not included. The admin **API management** page provides an Explorer, analytics, filtered
+activity and the retention setting; telemetry coverage is in `backend/tests/apiTelemetry.test.js` and
+`backend/tests/apiTelemetryAdmin.test.js`.
 
 | Service | What it does in admin | Keys |
 |---|---|---|
-| Google Sign-In | "Sign in with Google" on `admin-login.html`, for existing staff/admin accounts whose email matches. It never creates accounts. Customers can get their own Google client with `CUSTOM_GOOGLE_CLIENT_ID`; each sign-in page only accepts tokens made for its own client ID | `GOOGLE_CLIENT_ID`, optional `CUSTOM_GOOGLE_CLIENT_ID` |
-| Google Calendar | Confirmed bookings appear on the facility calendar and are updated or removed when moved, cancelled or rejected. "Sync upcoming bookings" button for existing ones. | `GOOGLE_CALENDAR_ID`, `GOOGLE_SERVICE_ACCOUNT_EMAIL`, `GOOGLE_PRIVATE_KEY` |
-| Cloudflare Turnstile | Human check on the admin sign-in form | `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` |
+| Google Sign-In | "Sign in with Google" on `admin-login.html`, for existing staff/admin accounts whose email matches. It never creates accounts. Customers can get their own Google client with `CUSTOM_GOOGLE_CLIENT_ID`; each sign-in page only accepts tokens made for its own client ID | Admin Integrations credentials or `GOOGLE_CLIENT_ID`, optional `CUSTOM_GOOGLE_CLIENT_ID` in `.env` |
+| Google Calendar | Confirmed bookings appear on the facility calendar and are updated or removed when moved, cancelled or rejected. "Sync upcoming bookings" button for existing ones. | Admin Integrations credentials or `GOOGLE_CALENDAR_ID`, `GOOGLE_SERVICE_ACCOUNT_EMAIL`, `GOOGLE_PRIVATE_KEY` in `.env` |
+| Cloudflare Turnstile | Human check on the admin sign-in form | Admin Integrations credentials or `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` in `.env` |
 | Leaflet + OpenStreetMap | Map to pin the facility location (Location) | none |
 | Open-Meteo | Weather forecast with rain chances on the admin dashboard | none (needs the facility location) |
-| Email (Resend, or SMTP) | Emails customers booking updates (received, approved, not approved, cancelled, moved, paid, refunded, expired) and the 2-hour reminder; the approval email carries a calendar file. Password resets and admin one-time codes always use it when set up | `RESEND_API_KEY` + `EMAIL_FROM`, or `EMAIL_HOST/PORT/USER/PASS` |
+| Email (Resend, or SMTP) | Emails customers booking updates (received, approved, not approved, cancelled, moved, paid, refunded, expired) and the 2-hour reminder; the approval email carries a calendar file. Password resets and admin one-time codes always use it when set up | Admin Integrations credentials or `RESEND_API_KEY` + `EMAIL_FROM`, or `EMAIL_HOST/PORT/USER/PASS` in `.env` |
 | QR check-in | Confirmed bookings show a signed QR code; staff press **Verify booking (QR or reference)** under Check-ins or on the Dashboard, scan it (or type the reference), see whether it is good to play now, then **Check in now** | none |
 | Custom API (webhook) | Sends signed booking events to your own system (see below) | none in `.env`: the address and secret are set in the admin console |
 

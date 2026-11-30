@@ -1,0 +1,43 @@
+$kind: collection
+description: |-
+  Every endpoint of the system (187), grouped by module. Generated from the route files in backend/routes.
+
+  **Before sending requests**
+  1. Start the server (`npm run dev` in backend). `base_url` is http://localhost:5000.
+  2. Tokens:
+     - **customer_token**: send "Customer sign-in with email and password" (Sign-in and accounts). It saves the token. If the human check (Turnstile) is on, sign in on the website instead, then copy `token` from the browser (DevTools > Application > Local Storage) into the collection variable.
+     - **admin_token**: the admin sign-in also has the human check, so sign in on the admin page and copy `adminToken` from Local Storage.
+     - **API for other systems (v1)**: uses the Postman Vault secret `pickleball-api-token` (an `mkp_` token from admin > Security > API tokens).
+  3. Fill the id variables (court_id, booking_id, ...) from earlier answers.
+
+  **Careful:** POST, PUT, PATCH and DELETE change the real database. Use test records. Steps marked "Step 1 / Step 2" need your security PIN and a one-time code sent by email.
+variables:
+  base_url: http://localhost:5000
+  customer_token: ""
+  admin_token: ""
+  date: 2026-12-15
+  pin: ""
+  otp: ""
+  challenge_id: ""
+  resettoken: ""
+  session_id: ""
+  court_id: ""
+  referenceNumber: ""
+  booking_id: ""
+  notification_id: ""
+  issue_id: ""
+  reference: ""
+  user_id: ""
+  block_id: ""
+  announcement_id: ""
+  promotion_id: ""
+  feedback_id: ""
+  type: ""
+  deliveryId: ""
+  api_token_id: ""
+  check_id: ""
+  cleanup_id: ""
+  maintenance_id: ""
+  incident_id: ""
+  shift_id: ""
+  help_id: ""

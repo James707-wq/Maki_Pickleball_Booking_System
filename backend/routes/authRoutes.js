@@ -1,11 +1,14 @@
 const express = require('express');
 const crypto = require('crypto');
+const rateLimit = require('express-rate-limit');
+const { OAuth2Client } = require('google-auth-library');
 const User = require('../models/User');
 const sendEmail = require('../utils/sendEmail');
 const handleError = require('../utils/handleError');
 const auditSecurityEvent = require('../utils/securityAudit');
 const { verifyTurnstile } = require('../utils/integrations/turnstile');
 const { verifyGoogleIdToken } = require('../utils/integrations/google');
+const { googleOAuthConfig } = require('../utils/integrations');
 const L = require('../utils/loginSecurity');
 const sessions = require('../utils/sessions');
 const { protect } = require('../middleware/auth');
@@ -17,6 +20,255 @@ const router = require('../utils/concurrency').txRouter(express.Router());
 // stops the token at once (utils/sessions.js).
 
 const userPayload = (u) => ({ id: u._id, firstName: u.firstName, lastName: u.lastName, email: u.email, role: u.role });
+
+const GOOGLE_STATE_RE = /^[A-Za-z0-9_-]{43,128}$/;
+// One limiter for starting sign-ins, another for Google coming back, so one sign-in counts once against each.
+const googleLimiter = (handler) => rateLimit({
+  windowMs: 60 * 1000,
+  limit: async () => {
+    const config = await googleOAuthConfig('staff');
+    return Number.isInteger(config.callsPerMinute) && config.callsPerMinute >= 1 && config.callsPerMinute <= 1000
+      ? config.callsPerMinute : 20;
+  },
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  handler,
+});
+const googleOAuthLimiter = googleLimiter((req, res) => res.status(429).json({ success: false, message: 'Too many Google sign-in requests. Try again in a minute.' }));
+// the browser lands on the callback itself, so it gets a page with the way back instead of bare JSON
+const googleCallbackLimiter = googleLimiter((req, res) => googleStartOver(res, 'There were too many Google sign-in requests. Wait a minute and try again.', 429));
+
+function googleStateCookie(state) {
+  return `google_oauth_${state}`;
+}
+
+/*
+ * Google sign-in comes back in one of two ways:
+ *   redirect (mode=redirect, what the pages use): the whole page goes to Google and comes back to `return`, with
+ *     the result in the address's #fragment (never sent to a server). The page checks the state it saved.
+ *   popup (the default, for pages opened before this change): a small window hands the result to the page that
+ *     opened it. Google's sign-in pages cut a popup off from its opener (Cross-Origin-Opener-Policy: same-origin),
+ *     so the result often never arrived and the sign-in looked like it did nothing.
+ */
+const GOOGLE_RESULT_KEY = 'google-auth';
+const GOOGLE_RETURN_MAX = 2000;
+
+/** The app's own addresses, the only ones a sign-in result is sent back to: CLIENT_URL, the callback's, CORS_ORIGINS. */
+function googleReturnOrigins(config) {
+  const origins = new Set();
+  for (const raw of [process.env.CLIENT_URL, config.callbackUrl, ...String(process.env.CORS_ORIGINS || '').split(',')]) {
+    try { if (raw && raw.trim()) origins.add(new URL(raw.trim()).origin); } catch (err) { /* not an address */ }
+  }
+  return origins;
+}
+
+/** The page to come back to after Google, without its #fragment, when it is one of the app's addresses; otherwise ''. */
+function googleReturnUrl(raw, config) {
+  const text = String(raw || '');
+  if (!text || text.length > GOOGLE_RETURN_MAX) return '';
+  let url;
+  try { url = new URL(text); } catch (err) { return ''; }
+  if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password) return '';
+  if (!googleReturnOrigins(config).has(url.origin)) return '';
+  url.hash = '';
+  return url.toString();
+}
+
+function googleRedirectResult(res, returnTo, message) {
+  const payload = Buffer.from(JSON.stringify(message)).toString('base64url');
+  res.set('Cache-Control', 'no-store');
+  res.set('Referrer-Policy', 'no-referrer');
+  res.redirect(302, `${returnTo}#${GOOGLE_RESULT_KEY}=${payload}`);
+}
+
+/** No usable sign-in request to answer (expired, another browser or address): a short page with the way back. */
+function googleStartOver(res, why = 'The sign-in took too long, or it was started from another browser or address.', statusCode = 400) {
+  let home = '';
+  try { home = process.env.CLIENT_URL ? new URL(process.env.CLIENT_URL).origin : ''; } catch (err) { home = ''; }
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+  res.set('Cache-Control', 'no-store');
+  res.status(statusCode).type('html').send(`<!doctype html><meta charset="utf-8"><title>Google sign-in</title>
+    <p>Google sign-in could not be completed. ${esc(why)}</p>
+    ${home ? `<p><a href="${esc(home)}/">Back to the sign-in page</a></p>` : '<p>Go back to the sign-in page and try again.</p>'}`);
+}
+
+function cookieValue(req, name) {
+  const prefix = `${name}=`;
+  const item = String(req.headers.cookie || '').split(';').map((part) => part.trim()).find((part) => part.startsWith(prefix));
+  if (!item) return '';
+  try { return decodeURIComponent(item.slice(prefix.length)); } catch (err) { return ''; }
+}
+
+function googlePopupResult(res, origin, message) {
+  const safeOrigin = JSON.stringify(origin);
+  const safeMessage = JSON.stringify(message).replace(/</g, '\\u003c');
+  const channelName = JSON.stringify('maki-google-auth');
+  res.set('Cache-Control', 'no-store');
+  res.set('Referrer-Policy', 'no-referrer');
+  res.type('html').send(`<!doctype html><meta charset="utf-8"><title>Google sign-in</title>
+    <p id="result">Completing Google sign-in…</p>
+    <script>
+      const result = ${safeMessage};
+      let delivered = false;
+      if (window.opener && !window.opener.closed) {
+        try {
+          window.opener.postMessage(result, ${safeOrigin});
+          delivered = true;
+        } catch (error) {
+          console.warn('Google sign-in opener handoff failed:', error.message);
+        }
+      }
+      if (typeof BroadcastChannel === 'function') {
+        try {
+          const channel = new BroadcastChannel(${channelName});
+          channel.postMessage(result);
+          channel.close();
+          delivered = true;
+        } catch (error) {
+          console.warn('Google sign-in broadcast handoff failed:', error.message);
+        }
+      }
+      if (delivered) {
+        document.getElementById('result').textContent = 'Sign-in complete. Returning to the app…';
+        window.close();
+      } else {
+        document.getElementById('result').textContent = 'Sign-in could not return to the app. Open the app from its http:// or https:// address and try again.';
+      }
+    </script>`);
+}
+
+router.get('/google/start', googleOAuthLimiter, async (req, res) => {
+  try {
+    const portal = req.query.portal === 'staff' ? 'staff' : req.query.portal === 'customer' ? 'customer' : '';
+    const purpose = req.query.purpose === 'verify' ? 'verify' : 'signin';
+    const state = String(req.query.state || '');
+    if (!portal || !GOOGLE_STATE_RE.test(state)) {
+      return res.status(400).json({ success: false, message: 'That Google sign-in request is not valid. Reload the page and try again.' });
+    }
+    const config = await googleOAuthConfig(portal);
+    const redirectMode = req.query.mode === 'redirect';
+    const returnTo = redirectMode ? googleReturnUrl(req.query.return, config) : '';
+    if (redirectMode && !returnTo) {
+      return googleStartOver(res, 'This page is not one of the app\'s own addresses. Open the app from its usual address (CLIENT_URL).');
+    }
+    if (!(await require('../utils/integrations').isActive('googleSignIn'))
+        || !config.clientId || !config.clientSecret || !config.callbackUrl) {
+      const message = 'Google sign-in is not set up for this page.';
+      if (returnTo) return googleRedirectResult(res, returnTo, { type: 'google-auth-result', state, error: message });
+      return res.status(400).json({ success: false, message });
+    }
+    const client = new OAuth2Client(config.clientId, config.clientSecret, config.callbackUrl);
+    const authUrl = client.generateAuthUrl({
+      access_type: 'online',
+      prompt: 'select_account',
+      scope: ['openid', 'email', 'profile'],
+      state,
+    });
+    const cookieOptions = {
+      httpOnly: true,
+      sameSite: 'lax',
+      secure: process.env.NODE_ENV === 'production',
+      maxAge: 10 * 60 * 1000,
+      path: '/api/auth/google/callback',
+    };
+    // portal:purpose[:return page]; the page is encoded, so the ':' split stays unambiguous
+    res.cookie(googleStateCookie(state), [portal, purpose, ...(returnTo ? [encodeURIComponent(returnTo)] : [])].join(':'), cookieOptions);
+    res.redirect(302, authUrl);
+  } catch (err) {
+    handleError(res, err);
+  }
+});
+
+router.get('/google/callback', googleCallbackLimiter, async (req, res) => {
+  const state = String(req.query.state || '');
+  if (!GOOGLE_STATE_RE.test(state)) return googleStartOver(res);
+  const cookieName = googleStateCookie(state);
+  const cookie = cookieValue(req, cookieName);
+  const cookieOptions = {
+    httpOnly: true,
+    sameSite: 'lax',
+    secure: process.env.NODE_ENV === 'production',
+    path: '/api/auth/google/callback',
+  };
+  res.clearCookie(cookieName, cookieOptions);
+  const [portal, purpose, encodedReturn = ''] = cookie.split(':');
+  if (!['customer', 'staff'].includes(portal) || !['signin', 'verify'].includes(purpose)) {
+    return googleStartOver(res);
+  }
+
+  let deliver = null; // answers the page the way it asked: back to its address, or to its popup
+  try {
+    const config = await googleOAuthConfig(portal);
+    const appOrigin = new URL(process.env.CLIENT_URL || config.callbackUrl).origin;
+    let returnTo = '';
+    if (encodedReturn) {
+      try { returnTo = googleReturnUrl(decodeURIComponent(encodedReturn), config); } catch (err) { returnTo = ''; }
+      if (!returnTo) return googleStartOver(res);
+    }
+    deliver = (message) => {
+      const result = { type: 'google-auth-result', state, ...message };
+      return returnTo ? googleRedirectResult(res, returnTo, result) : googlePopupResult(res, appOrigin, result);
+    };
+    if (req.query.error) return deliver({ error: 'Google sign-in was cancelled or denied.' });
+    if (!req.query.code || !config.clientId || !config.clientSecret || !config.callbackUrl) {
+      return deliver({ error: 'Google sign-in could not be completed. Check the integration settings and try again.' });
+    }
+    const client = new OAuth2Client(config.clientId, config.clientSecret, config.callbackUrl);
+    let tokens;
+    try {
+      ({ tokens } = await client.getToken({ code: String(req.query.code), redirect_uri: config.callbackUrl }));
+    } catch (err) {
+      console.warn('Google sign-in: Google did not accept the sign-in code:', err.message);
+      return deliver({ error: 'Google sign-in could not be completed. Please try again.' });
+    }
+    let google;
+    try {
+      google = await verifyGoogleIdToken(tokens.id_token, portal);
+    } catch (err) {
+      auditSecurityEvent(req, { action: portal === 'staff' ? 'Failed admin Google sign-in' : 'Failed Google sign-in', detail: err.message, statusCode: err.status || 401 });
+      return deliver({ error: err.message });
+    }
+    if (purpose === 'verify') {
+      return deliver({ verified: true, email: google.email });
+    }
+
+    if (portal === 'staff') {
+      const user = await User.findOne({ email: google.email });
+      if (!user || !['staff', 'admin'].includes(user.role)) {
+        auditSecurityEvent(req, { action: 'Denied admin Google sign-in', user, detail: 'No staff account for this Google email', statusCode: 403 });
+        return deliver({ error: `${google.email} is not a staff or admin account here.` });
+      }
+      if (!user.isActive) {
+        auditSecurityEvent(req, { action: 'Denied admin Google sign-in', user, detail: 'Account deactivated', statusCode: 401 });
+        return deliver({ error: 'This account has been deactivated. Please contact the facility.' });
+      }
+      auditSecurityEvent(req, { action: `${user.role === 'staff' ? 'Staff' : 'Admin'} signed in with Google`, user });
+      const token = await sessions.start(req, user, { portal: 'admin', method: 'google' });
+      return deliver({ token, user: userPayload(user) });
+    }
+
+    let user = await User.findOne({ email: google.email });
+    let created = false;
+    if (!user) {
+      user = await User.create({
+        firstName: google.firstName, lastName: google.lastName, email: google.email,
+        password: crypto.randomBytes(24).toString('base64url') + 'aA1!',
+      });
+      created = true;
+    }
+    if (!user.isActive) {
+      auditSecurityEvent(req, { action: 'Denied Google sign-in', user, detail: 'Account deactivated', statusCode: 401 });
+      return deliver({ error: 'This account has been deactivated. Please contact the facility.' });
+    }
+    auditSecurityEvent(req, { action: created ? 'Customer signed up with Google' : 'Customer signed in with Google', user });
+    const token = await sessions.start(req, user, { method: 'google' });
+    return deliver({ token, user: userPayload(user) });
+  } catch (err) {
+    if (!deliver || res.headersSent) return handleError(res, err);
+    console.error('Google sign-in failed:', err);
+    return deliver({ error: 'Google sign-in could not be completed. Please try again.' });
+  }
+});
 
 /** UF-101 User Registration - POST /api/auth/register (always creates a customer) */
 router.post('/register', async (req, res) => {

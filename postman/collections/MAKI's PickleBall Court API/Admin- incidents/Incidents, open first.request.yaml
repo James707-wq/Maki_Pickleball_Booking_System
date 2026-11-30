@@ -1,0 +1,24 @@
+$kind: http-request
+description: |-
+  Incidents, open first (serious first), with counts
+
+  **Access:** Staff sign-in (permission: `dashboard`)
+
+  **Code:** `backend/routes/incidentRoutes.js:32`
+url: "{{base_url}}/api/admin/incidents"
+method: GET
+queryParams:
+  - key: status
+    value: resolved
+    disabled: true
+  - key: q
+    value: ""
+    disabled: true
+  - key: date
+    value: "{{date}}"
+    disabled: true
+auth:
+  type: bearer
+  credentials:
+    token: "{{admin_token}}"
+order: 1000

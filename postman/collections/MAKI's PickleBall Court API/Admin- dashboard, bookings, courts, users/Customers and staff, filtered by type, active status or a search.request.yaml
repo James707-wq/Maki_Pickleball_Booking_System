@@ -1,0 +1,24 @@
+$kind: http-request
+description: |-
+  Customers and staff, filtered by type, active status or a search
+
+  **Access:** Staff sign-in (permission: `dashboard`)
+
+  **Code:** `backend/routes/adminRoutes.js:196`
+url: "{{base_url}}/api/admin/users"
+method: GET
+queryParams:
+  - key: type
+    value: percent
+    disabled: true
+  - key: active
+    value: "true"
+    disabled: true
+  - key: q
+    value: ""
+    disabled: true
+auth:
+  type: bearer
+  credentials:
+    token: "{{admin_token}}"
+order: 3000

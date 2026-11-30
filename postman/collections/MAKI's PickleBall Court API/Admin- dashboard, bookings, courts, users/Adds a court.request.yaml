@@ -1,0 +1,32 @@
+$kind: http-request
+description: |-
+  Adds a court
+
+  **Access:** Staff sign-in (permission: `courts.manage`)
+
+  **Code:** `backend/routes/adminRoutes.js:369`
+url: "{{base_url}}/api/admin/courts"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "openTime": "06:00",
+      "closeTime": "22:00",
+      "slotDurationMinutes": 60,
+      "status": "available",
+      "name": "Example name",
+      "courtNumber": "1",
+      "location": "Main building",
+      "description": "Example description",
+      "facilities": "Lights, Benches",
+      "imageUrl": "",
+      "pricePerHour": 400
+    }
+auth:
+  type: bearer
+  credentials:
+    token: "{{admin_token}}"
+order: 10000

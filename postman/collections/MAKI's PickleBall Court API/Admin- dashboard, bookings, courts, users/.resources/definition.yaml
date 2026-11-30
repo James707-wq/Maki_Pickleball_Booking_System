@@ -1,0 +1,3 @@
+$kind: collection
+name: "Admin: dashboard, bookings, courts, users"
+order: 9000

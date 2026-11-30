@@ -1,0 +1,24 @@
+$kind: http-request
+description: |-
+  Finds a place on the map (address search, or coordinates) for the facility location
+
+  **Access:** Staff sign-in (permission: `settings`)
+
+  **Code:** `backend/routes/integrationRoutes.js:319`
+url: "{{base_url}}/api/admin/integrations/geocode"
+method: GET
+queryParams:
+  - key: lat
+    value: ""
+    disabled: true
+  - key: lng
+    value: ""
+    disabled: true
+  - key: q
+    value: ""
+    disabled: true
+auth:
+  type: bearer
+  credentials:
+    token: "{{admin_token}}"
+order: 9000

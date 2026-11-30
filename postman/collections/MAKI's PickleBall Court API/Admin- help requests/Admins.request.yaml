@@ -1,0 +1,18 @@
+$kind: http-request
+description: |-
+  Admins: every request, with counts
+
+  **Access:** Staff sign-in (permission: `help`)
+
+  **Code:** `backend/routes/helpRoutes.js:96`
+url: "{{base_url}}/api/admin/help"
+method: GET
+queryParams:
+  - key: status
+    value: closed
+    disabled: true
+auth:
+  type: bearer
+  credentials:
+    token: "{{admin_token}}"
+order: 5000

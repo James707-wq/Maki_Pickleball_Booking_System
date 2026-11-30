@@ -1,0 +1,14 @@
+$kind: http-request
+description: |-
+  Data checks: problems found in the records, and old records that can be cleaned up
+
+  **Access:** Staff sign-in (permission: `data`)
+  **Feature:** AF-139
+  **Code:** `backend/routes/backupRoutes.js:180`
+url: "{{base_url}}/api/admin/data"
+method: GET
+auth:
+  type: bearer
+  credentials:
+    token: "{{admin_token}}"
+order: 10000

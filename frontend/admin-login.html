@@ -54,6 +54,7 @@
   </div>
 
   <script src="js/config.js"></script>
+  <script src="js/integrations.js"></script>
   <script>
     'use strict';
     const KEY = 'adminToken';
@@ -149,43 +150,29 @@
     }
 
     /* ---------- Google Sign-In ---------- */
-    async function setUpGoogle(clientId) {
-      try {
-        await loadScript('https://accounts.google.com/gsi/client');
-      } catch (e) { return; } // Google unreachable: email sign-in still works
-      google.accounts.id.initialize({
-        client_id: clientId,
-        ux_mode: 'popup',
-        context: 'signin',
-        itp_support: true,
-        callback: async ({ credential }) => {
-          clearError();
-          busy(true, 'Signing in with Google…');
-          try {
-            const data = await post('/auth/admin-google', { credential });
-            signedIn(data.token);
-          } catch (err) {
-            busy(false);
-            showError(err.message);
-          }
-        },
-      });
-      const box = $('googleBox');
-      box.hidden = false;
-      const width = Math.max(200, Math.min(400, Math.floor($('googleBtn').getBoundingClientRect().width || form.clientWidth - 56)));
-      google.accounts.id.renderButton($('googleBtn'), {
-        type: 'standard', theme: 'outline', size: 'large', shape: 'rectangular',
-        text: 'continue_with', logo_alignment: 'center', width,
-      });
-      requestAnimationFrame(() => box.classList.add('is-ready'));
-    }
-
     /* ---------- load what is switched on (keys stay on the server) ---------- */
     (async () => {
       let cfg = {};
       try { cfg = await (await fetch(API + '/integrations/config')).json(); } catch (e) { return; }
       const jobs = [];
-      if (cfg.googleClientId) jobs.push(setUpGoogle(cfg.googleClientId));
+      jobs.push(Integrations.mountGoogle($('googleBox'), $('googleBtn'), {
+        portal: 'staff',
+        text: 'continue_with',
+        onCredential: async (result) => {
+          clearError();
+          busy(true, 'Signing in with Google…');
+          try {
+            const token = typeof result === 'string'
+              ? (await post('/auth/admin-google', { credential: result })).token
+              : result.token;
+            signedIn(token);
+          } catch (err) {
+            busy(false);
+            showError(err.message);
+          }
+        },
+        onError: showError,
+      }));
       if (cfg.turnstileSiteKey) jobs.push(setUpTurnstile(cfg.turnstileSiteKey));
       await Promise.all(jobs);
     })();

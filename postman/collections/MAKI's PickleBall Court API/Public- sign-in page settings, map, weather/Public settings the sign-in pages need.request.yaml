@@ -1,0 +1,12 @@
+$kind: http-request
+description: |-
+  Public settings the sign-in pages need: Google sign-in, Turnstile, features (never secrets)
+
+  **Access:** Public
+
+  **Code:** `backend/routes/publicIntegrationRoutes.js:14`
+url: "{{base_url}}/api/integrations/config"
+method: GET
+auth:
+  type: noauth
+order: 1000

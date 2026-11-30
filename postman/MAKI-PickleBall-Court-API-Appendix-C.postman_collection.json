@@ -1,0 +1,3559 @@
+{
+  "info": {
+    "name": "MAKI's PickleBall Court API - Appendix C (79 endpoints)",
+    "description": "The 79 endpoints documented in full in Appendix C (5 screenshots each = 395). The other 108 are in the module tables; see docs/api-endpoints.csv.\n\nEvery endpoint of the system (187), grouped by module. Generated from the route files in backend/routes.\n\n**Before sending requests**\n1. Start the server (`npm run dev` in backend). `base_url` is http://localhost:5000.\n2. Tokens:\n   - **customer_token**: send \"Customer sign-in with email and password\" (Sign-in and accounts). It saves the token. If the human check (Turnstile) is on, sign in on the website instead, then copy `token` from the browser (DevTools > Application > Local Storage) into the collection variable.\n   - **admin_token**: the admin sign-in also has the human check, so sign in on the admin page and copy `adminToken` from Local Storage.\n   - **API for other systems (v1)**: uses the Postman Vault secret `pickleball-api-token` (an `mkp_` token from admin > Security > API tokens).\n3. Fill the id variables (court_id, booking_id, ...) from earlier answers.\n\n**Careful:** POST, PUT, PATCH and DELETE change the real database. Use test records. Steps marked \"Step 1 / Step 2\" need your security PIN and a one-time code sent by email.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Sign-in and accounts",
+      "item": [
+        {
+          "name": "01. Creates a customer account",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/auth/register",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "register"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Creates a customer account (sign-up)\n\n**Access:** Public\n**Feature:** UF-101\n**Code:** `backend/routes/authRoutes.js:274`",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"captchaToken\": \"\",\n  \"firstName\": \"Juan\",\n  \"lastName\": \"Dela Cruz\",\n  \"email\": \"player@example.com\",\n  \"phone\": \"09171234567\",\n  \"password\": \"ChangeMe123!\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const r = pm.response.json();",
+                  "if (r.token) { pm.collectionVariables.set('customer_token', r.token); console.log('Saved customer_token'); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "02. Customer sign-in with email and password",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/auth/login",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "login"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Customer sign-in with email and password\n\n**Access:** Public\n**Feature:** UF-102\n**Code:** `backend/routes/authRoutes.js:294`",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"captchaToken\": \"\",\n  \"email\": \"player@example.com\",\n  \"password\": \"ChangeMe123!\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const r = pm.response.json();",
+                  "if (r.token) { pm.collectionVariables.set('customer_token', r.token); console.log('Saved customer_token'); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "03. Staff and admin sign-in with email and password",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/auth/admin-login",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "admin-login"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Staff and admin sign-in with email and password\n\n**Access:** Public\n**Feature:** AF-101\n**Code:** `backend/routes/authRoutes.js:315`",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"captchaToken\": \"\",\n  \"email\": \"player@example.com\",\n  \"password\": \"ChangeMe123!\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const r = pm.response.json();",
+                  "if (r.token) { pm.collectionVariables.set('admin_token', r.token); console.log('Saved admin_token'); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "04. Signs out",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/auth/logout",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "logout"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{customer_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Signs out: ends this session on the server, so its token stops working at once\n\n**Access:** Customer sign-in\n**Feature:** AF-144\n**Code:** `backend/routes/authRoutes.js:409`"
+          }
+        },
+        {
+          "name": "05. Emails a password-reset link",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/auth/forgot-password",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "forgot-password"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Emails a password-reset link (valid for 30 minutes)\n\n**Access:** Public\n**Feature:** UF-103\n**Code:** `backend/routes/authRoutes.js:421`",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"captchaToken\": \"\",\n  \"email\": \"player@example.com\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Customer profile and sessions",
+      "item": [
+        {
+          "name": "06. The signed-in user's profile",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/users/profile",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "users",
+                "profile"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{customer_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "The signed-in user's profile\n\n**Access:** Customer sign-in\n**Feature:** UF-105, AF-103\n**Code:** `backend/routes/userRoutes.js:39`"
+          }
+        },
+        {
+          "name": "07. Edits the user's name, phone, avatar and email preference",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/users/profile",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "users",
+                "profile"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{customer_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Edits the user's name, phone, avatar and email preference\n\n**Access:** Customer sign-in\n**Feature:** UF-106, AF-103\n**Code:** `backend/routes/userRoutes.js:44`",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"notifyEmail\": \"\",\n  \"firstName\": \"Juan\",\n  \"lastName\": \"Dela Cruz\",\n  \"phone\": \"09171234567\",\n  \"avatar\": \"\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "08. Changes the password",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/users/change-password",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "users",
+                "change-password"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{customer_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Changes the password (current password required); other devices are signed out\n\n**Access:** Customer sign-in\n**Feature:** UF-107, AF-104\n**Code:** `backend/routes/userRoutes.js:65`",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"currentPassword\": \"\",\n  \"newPassword\": \"\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Customer dashboard",
+      "item": [
+        {
+          "name": "09. Customer dashboard",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/dashboard",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "dashboard"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{customer_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Customer dashboard: upcoming bookings and a summary\n\n**Access:** Customer sign-in\n**Feature:** UF-108\n**Code:** `backend/routes/dashboardRoutes.js:11`"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Courts (customer)",
+      "item": [
+        {
+          "name": "10. Courts, with search and filters",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/courts?q=&status=available&facility=",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "courts"
+              ],
+              "query": [
+                {
+                  "key": "q",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "status",
+                  "value": "available",
+                  "disabled": true
+                },
+                {
+                  "key": "facility",
+                  "value": "",
+                  "disabled": true
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{customer_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Courts, with search and filters\n\n**Access:** Customer sign-in\n**Feature:** UF-109, UF-112, UF-113\n**Code:** `backend/routes/courtRoutes.js:21`"
+          }
+        },
+        {
+          "name": "11. One court's details",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/courts/:id",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "courts",
+                ":id"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{court_id}}"
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{customer_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "One court's details\n\n**Access:** Customer sign-in\n**Feature:** UF-110\n**Code:** `backend/routes/courtRoutes.js:44`"
+          }
+        },
+        {
+          "name": "12. A court's slots on a date",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/courts/:id/availability?date={{date}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "courts",
+                ":id",
+                "availability"
+              ],
+              "query": [
+                {
+                  "key": "date",
+                  "value": "{{date}}",
+                  "disabled": true
+                }
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{court_id}}"
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{customer_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "A court's slots on a date: available, booked, blocked or past\n\n**Access:** Customer sign-in\n**Feature:** UF-111, UF-114, UF-115\n**Code:** `backend/routes/courtRoutes.js:59`"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Bookings (customer)",
+      "item": [
+        {
+          "name": "13. The customer's bookings",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/bookings?scope=&status=confirmed",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "bookings"
+              ],
+              "query": [
+                {
+                  "key": "scope",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "status",
+                  "value": "confirmed",
+                  "disabled": true
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{customer_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "The customer's bookings (all, upcoming or history), with the cancellation policy\n\n**Access:** Customer sign-in\n**Feature:** UF-118\n**Code:** `backend/routes/bookingRoutes.js:33`"
+          }
+        },
+        {
+          "name": "14. Books a court slot",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/bookings",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "bookings"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{customer_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Books a court slot (pending until staff approve it); optional promo code\n\n**Access:** Customer sign-in\n**Feature:** UF-116, UF-117, UF-120, UF-121\n**Code:** `backend/routes/bookingRoutes.js:92`",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"captchaToken\": \"\",\n  \"promoCode\": \"\",\n  \"courtId\": \"{{court_id}}\",\n  \"date\": \"{{date}}\",\n  \"startTime\": \"09:00\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "15. Customer cancels a booking",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/bookings/:id/cancel",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "bookings",
+                ":id",
+                "cancel"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{booking_id}}"
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{customer_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Customer cancels a booking (cancellation policy applies; a paid booking goes to Refunds)\n\n**Access:** Customer sign-in\n**Feature:** UF-123, UF-126, AF-137, AF-122\n**Code:** `backend/routes/bookingRoutes.js:208`",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"Example reason\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "16. Customer moves a booking to another date, time or court",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/bookings/:id/reschedule",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "bookings",
+                ":id",
+                "reschedule"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{booking_id}}"
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{customer_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Customer moves a booking to another date, time or court (needs approval again; the fee follows the new court)\n\n**Access:** Customer sign-in\n\n**Code:** `backend/routes/bookingRoutes.js:290`",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"date\": \"{{date}}\",\n  \"startTime\": \"09:00\",\n  \"courtId\": \"{{court_id}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "17. QR check-in code for the customer's own confirmed booking",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/bookings/:id/checkin-code",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "bookings",
+                ":id",
+                "checkin-code"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{booking_id}}"
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{customer_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "QR check-in code for the customer's own confirmed booking\n\n**Access:** Customer sign-in\n\n**Code:** `backend/routes/bookingRoutes.js:391`"
+          }
+        },
+        {
+          "name": "18. One of the customer's own bookings",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/bookings/:id",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "bookings",
+                ":id"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{booking_id}}"
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{customer_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "One of the customer's own bookings\n\n**Access:** Customer sign-in\n**Feature:** UF-117, UF-119, UF-122\n**Code:** `backend/routes/bookingRoutes.js:407`"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Notifications, feedback and support",
+      "item": [
+        {
+          "name": "19. Published announcements for customers",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/announcements",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "announcements"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{customer_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Published announcements for customers\n\n**Access:** Customer sign-in\n**Feature:** UF-130\n**Code:** `backend/routes/engageRoutes.js:29`"
+          }
+        },
+        {
+          "name": "20. The user's notifications",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/notifications?limit=20&filter=&before=",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "notifications"
+              ],
+              "query": [
+                {
+                  "key": "limit",
+                  "value": "20",
+                  "disabled": true
+                },
+                {
+                  "key": "filter",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "before",
+                  "value": "",
+                  "disabled": true
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{customer_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "The user's notifications (unread filter, paging)\n\n**Access:** Customer sign-in\n**Feature:** UF-128\n**Code:** `backend/routes/engageRoutes.js:40`"
+          }
+        },
+        {
+          "name": "21. Checks a promo code and shows the discount it would give",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/promotions/check",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "promotions",
+                "check"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{customer_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Checks a promo code and shows the discount it would give\n\n**Access:** Customer sign-in\n\n**Code:** `backend/routes/engageRoutes.js:82`",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"MKI-XXXXXX-XXXX\",\n  \"fee\": 400\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "22. Rates and reviews a completed booking",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/feedback",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "feedback"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{customer_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Rates and reviews a completed booking (once per booking)\n\n**Access:** Customer sign-in\n**Feature:** UF-133\n**Code:** `backend/routes/engageRoutes.js:97`",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"captchaToken\": \"\",\n  \"rating\": 5,\n  \"comment\": \"Great courts!\",\n  \"bookingId\": \"{{booking_id}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "23. Reports a problem to the facility",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/issues",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "issues"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{customer_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Reports a problem to the facility\n\n**Access:** Customer sign-in\n**Feature:** UF-134\n**Code:** `backend/routes/engageRoutes.js:134`",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"captchaToken\": \"\",\n  \"bookingId\": \"{{booking_id}}\",\n  \"category\": \"\",\n  \"subject\": \"\",\n  \"message\": \"Example message\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "24. The customer's own support issues",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/issues/mine",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "issues",
+                "mine"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{customer_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "The customer's own support issues\n\n**Access:** Customer sign-in\n\n**Code:** `backend/routes/engageRoutes.js:152`"
+          }
+        }
+      ]
+    },
+    {
+      "name": "API for other systems (v1)",
+      "item": [
+        {
+          "name": "25. Token details: name, permissions, rate limit and expiry",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/me",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "me"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{vault:pickleball-api-token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "The token itself: name, permissions, rate limit, expiry\n\n**Access:** API token\n\n**Code:** `backend/routes/apiV1Routes.js:49`"
+          }
+        },
+        {
+          "name": "26. Courts, prices and opening hours",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/courts",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "courts"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{vault:pickleball-api-token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Courts, prices and opening hours\n\n**Access:** API token (scope: `courts:read`)\n\n**Code:** `backend/routes/apiV1Routes.js:64`"
+          }
+        },
+        {
+          "name": "27. A court's free and taken times on a date",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/courts/:id/availability?date={{date}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "courts",
+                ":id",
+                "availability"
+              ],
+              "query": [
+                {
+                  "key": "date",
+                  "value": "{{date}}",
+                  "disabled": true
+                }
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{court_id}}"
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{vault:pickleball-api-token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "A court's free and taken times on a date (default today)\n\n**Access:** API token (scope: `courts:read`)\n\n**Code:** `backend/routes/apiV1Routes.js:70`"
+          }
+        },
+        {
+          "name": "28. Bookings in a date range, filtered by status or court",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/bookings?from={{date}}&to={{date}}&status=confirmed&court=&limit=20&page=1",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "bookings"
+              ],
+              "query": [
+                {
+                  "key": "from",
+                  "value": "{{date}}",
+                  "disabled": true
+                },
+                {
+                  "key": "to",
+                  "value": "{{date}}",
+                  "disabled": true
+                },
+                {
+                  "key": "status",
+                  "value": "confirmed",
+                  "disabled": true
+                },
+                {
+                  "key": "court",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "limit",
+                  "value": "20",
+                  "disabled": true
+                },
+                {
+                  "key": "page",
+                  "value": "1",
+                  "disabled": true
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{vault:pickleball-api-token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Bookings in a date range, filtered by status or court (email and mobile need customers:read)\n\n**Access:** API token (scope: `bookings:read`)\n\n**Code:** `backend/routes/apiV1Routes.js:80`"
+          }
+        },
+        {
+          "name": "29. One booking by its reference number",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/bookings/:reference",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "bookings",
+                ":reference"
+              ],
+              "variable": [
+                {
+                  "key": "reference",
+                  "value": "{{reference}}"
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{vault:pickleball-api-token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "One booking by its reference number\n\n**Access:** API token (scope: `bookings:read`)\n\n**Code:** `backend/routes/apiV1Routes.js:107`"
+          }
+        },
+        {
+          "name": "30. Checks a customer in by booking reference or QR code",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/check-ins",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "check-ins"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{vault:pickleball-api-token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Checks a customer in by booking reference or QR code (same rules as the front desk)\n\n**Access:** API token (scope: `checkins:write`)\n\n**Code:** `backend/routes/apiV1Routes.js:116`",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"MKI-XXXXXX-XXXX\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Admin: dashboard, bookings, courts, users",
+      "item": [
+        {
+          "name": "31. Admin dashboard: today at the facility",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/admin/dashboard",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "dashboard"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Dashboard: today's bookings, approvals and payments waiting, courts in use, check-ins, issues\n\n**Access:** Staff sign-in (permission: `dashboard`)\n**Feature:** AF-102\n**Code:** `backend/routes/adminRoutes.js:62`"
+          }
+        },
+        {
+          "name": "32. Customers and staff, filtered by type, active status or a search",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/admin/users?type=percent&active=true&q=",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "users"
+              ],
+              "query": [
+                {
+                  "key": "type",
+                  "value": "percent",
+                  "disabled": true
+                },
+                {
+                  "key": "active",
+                  "value": "true",
+                  "disabled": true
+                },
+                {
+                  "key": "q",
+                  "value": "",
+                  "disabled": true
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Customers and staff, filtered by type, active status or a search\n\n**Access:** Staff sign-in (permission: `dashboard`)\n\n**Code:** `backend/routes/adminRoutes.js:196`"
+          }
+        },
+        {
+          "name": "33. Creates a staff or admin account",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/admin/users",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "users"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Creates a staff or admin account\n\n**Access:** Staff sign-in (permission: `dashboard`)\n\n**Code:** `backend/routes/adminRoutes.js:228`",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"role\": \"staff\",\n  \"firstName\": \"Juan\",\n  \"lastName\": \"Dela Cruz\",\n  \"email\": \"player@example.com\",\n  \"phone\": \"09171234567\",\n  \"password\": \"ChangeMe123!\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "34. Changes an account's role",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/admin/users/:id/role",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "users",
+                ":id",
+                "role"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{user_id}}"
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Changes an account's role\n\n**Access:** Staff sign-in (permission: `roles`)\n\n**Code:** `backend/routes/adminRoutes.js:284`",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"role\": \"staff\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "35. All courts with their status, hours and prices",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/admin/courts",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "courts"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "All courts with their status, hours and prices\n\n**Access:** Staff sign-in (permission: `courts.view`)\n\n**Code:** `backend/routes/adminRoutes.js:341`"
+          }
+        },
+        {
+          "name": "36. Adds a court",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/admin/courts",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "courts"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Adds a court\n\n**Access:** Staff sign-in (permission: `courts.manage`)\n\n**Code:** `backend/routes/adminRoutes.js:369`",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"openTime\": \"06:00\",\n  \"closeTime\": \"22:00\",\n  \"slotDurationMinutes\": 60,\n  \"status\": \"available\",\n  \"name\": \"Example name\",\n  \"courtNumber\": \"1\",\n  \"location\": \"Main building\",\n  \"description\": \"Example description\",\n  \"facilities\": \"Lights, Benches\",\n  \"imageUrl\": \"\",\n  \"pricePerHour\": 400\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "37. Edits a court's details, slot length and hours",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/admin/courts/:id",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "courts",
+                ":id"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{court_id}}"
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Edits a court's details, slot length and hours\n\n**Access:** Staff sign-in (permission: `courts.manage`)\n**Feature:** AF-109, AF-113\n**Code:** `backend/routes/adminRoutes.js:393`",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"openTime\": \"06:00\",\n  \"closeTime\": \"22:00\",\n  \"slotDurationMinutes\": 60,\n  \"facilities\": \"Lights, Benches\",\n  \"name\": \"Example name\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "38. Removes a court",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/admin/courts/:id",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "courts",
+                ":id"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{court_id}}"
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Removes a court\n\n**Access:** Staff sign-in (permission: `courts.manage`)\n**Feature:** AF-108\n**Code:** `backend/routes/adminRoutes.js:487`"
+          }
+        },
+        {
+          "name": "39. Saves the facility hours, location and booking rules",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/admin/settings",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "settings"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Saves the facility hours, location and booking rules\n\n**Access:** Staff sign-in (permission: `settings`)\n\n**Code:** `backend/routes/adminRoutes.js:533`",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"openTime\": \"06:00\",\n  \"closeTime\": \"22:00\",\n  \"facilityLat\": \"\",\n  \"facilityLng\": \"\",\n  \"rules\": \"\",\n  \"applyToCourts\": \"\",\n  \"facilityAddress\": \"\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "40. Blocks a court's slot",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/admin/blocks",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "blocks"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Blocks a court's slot (or a whole day) so it can't be booked\n\n**Access:** Staff sign-in (permission: `schedule`)\n\n**Code:** `backend/routes/adminRoutes.js:652`",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"courtId\": \"{{court_id}}\",\n  \"date\": \"{{date}}\",\n  \"startTime\": \"09:00\",\n  \"reason\": \"Example reason\",\n  \"allDay\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "41. All bookings, with search and filters",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/admin/bookings?page=1&limit=20&format=json&status=confirmed&payment=&courtId={{court_id}}&date={{date}}&q=&time=",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "bookings"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1",
+                  "disabled": true
+                },
+                {
+                  "key": "limit",
+                  "value": "20",
+                  "disabled": true
+                },
+                {
+                  "key": "format",
+                  "value": "json",
+                  "disabled": true
+                },
+                {
+                  "key": "status",
+                  "value": "confirmed",
+                  "disabled": true
+                },
+                {
+                  "key": "payment",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "courtId",
+                  "value": "{{court_id}}",
+                  "disabled": true
+                },
+                {
+                  "key": "date",
+                  "value": "{{date}}",
+                  "disabled": true
+                },
+                {
+                  "key": "q",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "time",
+                  "value": "",
+                  "disabled": true
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "All bookings, with search and filters\n\n**Access:** Staff sign-in (permission: `bookings`)\n**Feature:** AF-115\n**Code:** `backend/routes/adminRoutes.js:731`"
+          }
+        },
+        {
+          "name": "42. One booking with its customer, payment and history",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/admin/bookings/:id",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "bookings",
+                ":id"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{booking_id}}"
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "One booking with its customer, payment and history\n\n**Access:** Staff sign-in (permission: `bookings`)\n\n**Code:** `backend/routes/adminRoutes.js:785`"
+          }
+        },
+        {
+          "name": "43. Creates a walk-in booking at the desk",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/admin/bookings",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "bookings"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Creates a walk-in booking at the desk (a guest, or an existing customer)\n\n**Access:** Staff sign-in (permission: `bookings`)\n\n**Code:** `backend/routes/adminRoutes.js:818`",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"customerId\": \"\",\n  \"walkIn\": \"\",\n  \"paid\": \"\",\n  \"paymentMethod\": \"\",\n  \"courtId\": \"{{court_id}}\",\n  \"date\": \"{{date}}\",\n  \"startTime\": \"09:00\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "44. Approves, rejects or cancels a booking, or changes its status",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/admin/bookings/:id/status",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "bookings",
+                ":id",
+                "status"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{booking_id}}"
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Approves, rejects or cancels a booking, or changes its status\n\n**Access:** Staff sign-in (permission: `bookings`)\n**Feature:** AF-116, AF-117, AF-119\n**Code:** `backend/routes/adminRoutes.js:880`",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"Example reason\",\n  \"status\": \"confirmed\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Admin: payments, promotions, reports, operations",
+      "item": [
+        {
+          "name": "45. Approves or rejects a customer's proof of payment",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/admin/bookings/:id/verify-payment",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "bookings",
+                ":id",
+                "verify-payment"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{booking_id}}"
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Approves or rejects a customer's proof of payment\n\n**Access:** Staff sign-in (permission: `payments`)\n\n**Code:** `backend/routes/adminOpsRoutes.js:83`",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"approve\": true,\n  \"note\": \"Example note\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "46. A printable receipt for a paid booking",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/admin/bookings/:id/receipt",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "bookings",
+                ":id",
+                "receipt"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{booking_id}}"
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "A printable receipt for a paid booking\n\n**Access:** Staff sign-in (permission: `payments or bookings`)\n**Feature:** SF-119\n**Code:** `backend/routes/adminOpsRoutes.js:113`"
+          }
+        },
+        {
+          "name": "47. Cancelled or rejected paid bookings, and what the policy says to refun",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/admin/refunds",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "refunds"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Cancelled or rejected paid bookings, and what the policy says to refund\n\n**Access:** Staff sign-in (permission: `payments`)\n**Feature:** AF-122, AF-137\n**Code:** `backend/routes/adminOpsRoutes.js:150`"
+          }
+        },
+        {
+          "name": "48. Records a refund for a cancelled, paid booking",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/admin/bookings/:id/refund",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "bookings",
+                ":id",
+                "refund"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{booking_id}}"
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Records a refund for a cancelled, paid booking\n\n**Access:** Staff sign-in (permission: `payments`)\n\n**Code:** `backend/routes/adminOpsRoutes.js:162`",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"Example reason\",\n  \"amount\": 0\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "49. Transaction history",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/admin/transactions?type=percent&from={{date}}&to={{date}}&q=&format=json",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "transactions"
+              ],
+              "query": [
+                {
+                  "key": "type",
+                  "value": "percent",
+                  "disabled": true
+                },
+                {
+                  "key": "from",
+                  "value": "{{date}}",
+                  "disabled": true
+                },
+                {
+                  "key": "to",
+                  "value": "{{date}}",
+                  "disabled": true
+                },
+                {
+                  "key": "q",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "format",
+                  "value": "json",
+                  "disabled": true
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Transaction history: payments and refunds\n\n**Access:** Staff sign-in (permission: `payments`)\n**Feature:** AF-123\n**Code:** `backend/routes/adminOpsRoutes.js:186`"
+          }
+        },
+        {
+          "name": "50. Broadcasts a notification to customers or staff",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/admin/notifications",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "notifications"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Broadcasts a notification to customers or staff\n\n**Access:** Staff sign-in (permission: `notifications`)\n**Feature:** AF-125\n**Code:** `backend/routes/adminOpsRoutes.js:248`",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"message\": \"Example message\",\n  \"audience\": \"customers\",\n  \"userId\": \"{{user_id}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "51. Creates an announcement",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/admin/announcements",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "announcements"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Creates an announcement (draft or published)\n\n**Access:** Staff sign-in (permission: `announcements`)\n\n**Code:** `backend/routes/adminOpsRoutes.js:296`",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"published\": true,\n  \"title\": \"Example title\",\n  \"body\": \"Example text\",\n  \"audience\": \"customers\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "52. Creates a promo code",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/admin/promotions",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "promotions"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Creates a promo code (percent or fixed amount, dates, usage limit)\n\n**Access:** Staff sign-in (permission: `promotions`)\n\n**Code:** `backend/routes/adminOpsRoutes.js:357`",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"MKI-XXXXXX-XXXX\",\n  \"title\": \"Example title\",\n  \"description\": \"Example description\",\n  \"type\": \"percent\",\n  \"value\": 10,\n  \"usageLimit\": 0,\n  \"startsAt\": \"{{date}}\",\n  \"endsAt\": \"{{date}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "53. Customer feedback and ratings",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/admin/feedback?status=reviewed&rating=5",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "feedback"
+              ],
+              "query": [
+                {
+                  "key": "status",
+                  "value": "reviewed",
+                  "disabled": true
+                },
+                {
+                  "key": "rating",
+                  "value": "5",
+                  "disabled": true
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Customer feedback and ratings\n\n**Access:** Staff sign-in (permission: `feedback or feedback.view`)\n**Feature:** AF-128\n**Code:** `backend/routes/adminOpsRoutes.js:398`"
+          }
+        },
+        {
+          "name": "54. Staff reply to a customer's support issue",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/admin/issues/:id/reply",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "issues",
+                ":id",
+                "reply"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{issue_id}}"
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Staff reply to a customer's support issue (and set its status)\n\n**Access:** Staff sign-in (permission: `issues`)\n\n**Code:** `backend/routes/adminOpsRoutes.js:446`",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"message\": \"Example message\",\n  \"status\": \"resolved\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "55. Checks a customer in from their QR code or booking reference",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/admin/checkins/scan",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "checkins",
+                "scan"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Checks a customer in from their QR code or booking reference\n\n**Access:** Staff sign-in (permission: `checkins`)\n\n**Code:** `backend/routes/adminOpsRoutes.js:532`",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"MKI-XXXXXX-XXXX\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "56. Revenue analytics over a period",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/admin/analytics/revenue",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "analytics",
+                "revenue"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Revenue analytics over a period\n\n**Access:** Staff sign-in (permission: `analytics`)\n**Feature:** AF-133\n**Code:** `backend/routes/adminOpsRoutes.js:608`"
+          }
+        },
+        {
+          "name": "57. Report of bookings, users, courts, payments or transactions",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/admin/reports/:type?format=json",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "reports",
+                ":type"
+              ],
+              "query": [
+                {
+                  "key": "format",
+                  "value": "json",
+                  "disabled": true
+                }
+              ],
+              "variable": [
+                {
+                  "key": "type",
+                  "value": "{{type}}"
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Report of bookings, users, courts, payments or transactions (JSON or CSV)\n\n**Access:** Staff sign-in (permission: `reports`)\n\n**Code:** `backend/routes/adminOpsRoutes.js:682`"
+          }
+        },
+        {
+          "name": "58. Sign-in attempts, filtered by result, portal, date or a search",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/admin/logins?result=&portal=customer&date={{date}}&q=",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "logins"
+              ],
+              "query": [
+                {
+                  "key": "result",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "portal",
+                  "value": "customer",
+                  "disabled": true
+                },
+                {
+                  "key": "date",
+                  "value": "{{date}}",
+                  "disabled": true
+                },
+                {
+                  "key": "q",
+                  "value": "",
+                  "disabled": true
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Sign-in attempts, filtered by result, portal, date or a search\n\n**Access:** Staff sign-in (permission: `logins`)\n\n**Code:** `backend/routes/adminOpsRoutes.js:770`"
+          }
+        },
+        {
+          "name": "59. Audit log of changes and security events",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/admin/audit?q=&date={{date}}&role=staff&actor=&format=json",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "audit"
+              ],
+              "query": [
+                {
+                  "key": "q",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "date",
+                  "value": "{{date}}",
+                  "disabled": true
+                },
+                {
+                  "key": "role",
+                  "value": "staff",
+                  "disabled": true
+                },
+                {
+                  "key": "actor",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "format",
+                  "value": "json",
+                  "disabled": true
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Audit log of changes and security events\n\n**Access:** Staff sign-in (permission: `audit`)\n**Feature:** AF-135\n**Code:** `backend/routes/adminOpsRoutes.js:849`"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Admin: integrations",
+      "item": [
+        {
+          "name": "60. Which integrations are switched on",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/admin/integrations",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "integrations"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Which integrations are switched on (no secrets), plus what the two-step check needs.\n\n**Access:** Staff sign-in (permission: `settings`)\n\n**Code:** `backend/routes/integrationRoutes.js:55`"
+          }
+        },
+        {
+          "name": "61. Step 1 of turning integrations on or off",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/admin/integrations/verify",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "integrations",
+                "verify"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Step 1 of turning integrations on or off: checks the PIN, sends a one-time code\n\n**Access:** Staff sign-in (permission: `settings`)\n\n**Code:** `backend/routes/integrationRoutes.js:96`",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"switches\": {\n    \"weather\": false\n  },\n  \"pin\": \"{{pin}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const r = pm.response.json();",
+                  "if (r.challengeId) { pm.collectionVariables.set('challenge_id', r.challengeId); console.log('Saved challenge_id: now send step 2 with the one-time code'); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "62. Step 2 of turning integrations on or off: apply it with the one-time code",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/admin/integrations",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "integrations"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Step 2: applies the on/off change, confirmed with the one-time code\n\n**Access:** Staff sign-in (permission: `settings`)\n\n**Code:** `backend/routes/integrationRoutes.js:122`",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"challengeId\": \"{{challenge_id}}\",\n  \"otp\": \"{{otp}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Admin: security PIN",
+      "item": [
+        {
+          "name": "63. Creates or changes the admin's security PIN",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/admin/security/pin",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "security",
+                "pin"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Creates or changes the admin's security PIN (password required)\n\n**Access:** Staff sign-in (permission: `settings`)\n\n**Code:** `backend/routes/securityRoutes.js:13`",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"password\": \"ChangeMe123!\",\n  \"pin\": \"{{pin}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Admin: API tokens and API activity",
+      "item": [
+        {
+          "name": "64. List API tokens",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/admin/api-tokens",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "api-tokens"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "API tokens (never the token itself) and what the New token form needs\n\n**Access:** Staff sign-in (permission: `settings`)\n\n**Code:** `backend/routes/apiTokenAdminRoutes.js:74`"
+          }
+        },
+        {
+          "name": "65. Step 1 of making an API token",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/admin/api-tokens/verify",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "api-tokens",
+                "verify"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Step 1 of making an API token: checks the settings and the PIN, sends a one-time code\n\n**Access:** Staff sign-in (permission: `settings`)\n\n**Code:** `backend/routes/apiTokenAdminRoutes.js:127`",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"pin\": \"{{pin}}\",\n  \"name\": \"Example name\",\n  \"scopes\": [\n    \"courts:read\",\n    \"bookings:read\"\n  ],\n  \"rateLimit\": {\n    \"limit\": 100,\n    \"window\": \"minute\"\n  },\n  \"expires\": {\n    \"days\": 30\n  },\n  \"replaces\": \"\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const r = pm.response.json();",
+                  "if (r.challengeId) { pm.collectionVariables.set('challenge_id', r.challengeId); console.log('Saved challenge_id: now send step 2 with the one-time code'); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "66. Step 2 of making an API token: make it with the one-time code",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/admin/api-tokens",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "api-tokens"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Step 2: makes the token (shown once); with replaces, also revokes the old token\n\n**Access:** Staff sign-in (permission: `settings`)\n\n**Code:** `backend/routes/apiTokenAdminRoutes.js:157`",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"challengeId\": \"{{challenge_id}}\",\n  \"otp\": \"{{otp}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "67. Revokes a token",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/admin/api-tokens/:id",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "api-tokens",
+                ":id"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{api_token_id}}"
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Revokes a token (it stops working at once)\n\n**Access:** Staff sign-in (permission: `settings`)\n\n**Code:** `backend/routes/apiTokenAdminRoutes.js:261`"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Admin: active sessions",
+      "item": [
+        {
+          "name": "68. Active sessions",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/admin/sessions?page=1&status=&portal=customer&q=",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "sessions"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1",
+                  "disabled": true
+                },
+                {
+                  "key": "status",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "portal",
+                  "value": "customer",
+                  "disabled": true
+                },
+                {
+                  "key": "q",
+                  "value": "",
+                  "disabled": true
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Open sessions (or recently ended ones), newest activity first\n\n**Access:** Staff sign-in (permission: `sessions`)\n\n**Code:** `backend/routes/sessionAdminRoutes.js:21`"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Admin: backup and data checks",
+      "item": [
+        {
+          "name": "69. Saved backups, automatic backup settings, record counts",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/admin/backups",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "backups"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Saved backups, automatic backup settings, record counts\n\n**Access:** Staff sign-in (permission: `data`)\n\n**Code:** `backend/routes/backupRoutes.js:42`"
+          }
+        },
+        {
+          "name": "70. Make a backup now",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/admin/backups",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "backups"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Make a backup now\n\n**Access:** Staff sign-in (permission: `data`)\n\n**Code:** `backend/routes/backupRoutes.js:59`"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Admin: maintenance reports",
+      "item": [
+        {
+          "name": "71. Reports, newest first, with counts per status",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/admin/maintenance?status=fixed",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "maintenance"
+              ],
+              "query": [
+                {
+                  "key": "status",
+                  "value": "fixed",
+                  "disabled": true
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Reports, newest first, with counts per status\n\n**Access:** Staff sign-in (permission: `dashboard`)\n\n**Code:** `backend/routes/maintenanceRoutes.js:33`"
+          }
+        },
+        {
+          "name": "72. Staff report a problem",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/admin/maintenance",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "maintenance"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Staff report a problem; every admin is alerted\n\n**Access:** Staff sign-in (permission: `dashboard`)\n\n**Code:** `backend/routes/maintenanceRoutes.js:48`",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Example title\",\n  \"details\": \"\",\n  \"courtId\": \"{{court_id}}\",\n  \"category\": \"\",\n  \"severity\": \"\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Admin: incidents",
+      "item": [
+        {
+          "name": "73. Incident reports, open ones first",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/admin/incidents?status=resolved&q=&date={{date}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "incidents"
+              ],
+              "query": [
+                {
+                  "key": "status",
+                  "value": "resolved",
+                  "disabled": true
+                },
+                {
+                  "key": "q",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "date",
+                  "value": "{{date}}",
+                  "disabled": true
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Incidents, open first (serious first), with counts\n\n**Access:** Staff sign-in (permission: `dashboard`)\n\n**Code:** `backend/routes/incidentRoutes.js:32`"
+          }
+        },
+        {
+          "name": "74. Staff record what happened",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/admin/incidents",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "incidents"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Staff record what happened (optionally for a booking)\n\n**Access:** Staff sign-in (permission: `dashboard`)\n\n**Code:** `backend/routes/incidentRoutes.js:58`",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Example title\",\n  \"occurredAt\": \"\",\n  \"customerName\": \"\",\n  \"details\": \"\",\n  \"actionTaken\": \"\",\n  \"bookingId\": \"{{booking_id}}\",\n  \"courtId\": \"{{court_id}}\",\n  \"category\": \"\",\n  \"severity\": \"\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Admin: staff shifts",
+      "item": [
+        {
+          "name": "75. Assign a shift to a staff member",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/admin/shifts",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "shifts"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Admins: assign a shift (the staff member is told)\n\n**Access:** Staff sign-in (permission: `shifts`)\n\n**Code:** `backend/routes/shiftRoutes.js:74`",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"userId\": \"{{user_id}}\",\n  \"date\": \"{{date}}\",\n  \"startTime\": \"09:00\",\n  \"endTime\": \"10:00\",\n  \"note\": \"Example note\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "76. My shifts (staff): now, today and the coming weeks",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/admin/shifts/mine",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "shifts",
+                "mine"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Staff: my shift now, today and the coming weeks\n\n**Access:** Staff sign-in (permission: `shifts.view or shifts`)\n\n**Code:** `backend/routes/shiftRoutes.js:128`"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Admin: help requests",
+      "item": [
+        {
+          "name": "77. Ask the administrators",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/admin/help",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "help"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Ask the administrators (they are alerted)\n\n**Access:** Staff sign-in (permission: `dashboard`)\n\n**Code:** `backend/routes/helpRoutes.js:48`",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"subject\": \"\",\n  \"message\": \"Example message\",\n  \"topic\": \"\",\n  \"urgent\": \"\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Admin: staff desk",
+      "item": [
+        {
+          "name": "78. Daily report: reservations and court usage",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/admin/day-report?date={{date}}&format=json",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "day-report"
+              ],
+              "query": [
+                {
+                  "key": "date",
+                  "value": "{{date}}",
+                  "disabled": true
+                },
+                {
+                  "key": "format",
+                  "value": "json",
+                  "disabled": true
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Daily report: the day's reservations and court usage hour by hour (or CSV)\n\n**Access:** Staff sign-in (permission: `reports.daily`)\n**Feature:** SF-131, SF-133\n**Code:** `backend/routes/staffDeskRoutes.js:68`"
+          }
+        },
+        {
+          "name": "79. Payments taken during a shift, by staff member",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/admin/shift-payments?date={{date}}&from={{date}}&to={{date}}&mine=",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "shift-payments"
+              ],
+              "query": [
+                {
+                  "key": "date",
+                  "value": "{{date}}",
+                  "disabled": true
+                },
+                {
+                  "key": "from",
+                  "value": "{{date}}",
+                  "disabled": true
+                },
+                {
+                  "key": "to",
+                  "value": "{{date}}",
+                  "disabled": true
+                },
+                {
+                  "key": "mine",
+                  "value": "",
+                  "disabled": true
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Payments taken during a shift, by staff member\n\n**Access:** Staff sign-in (permission: `payments`)\n**Feature:** SF-132\n**Code:** `backend/routes/staffDeskRoutes.js:167`"
+          }
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://localhost:5000",
+      "type": "string"
+    },
+    {
+      "key": "customer_token",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "admin_token",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "date",
+      "value": "2026-12-15",
+      "type": "string"
+    },
+    {
+      "key": "pin",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "otp",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "challenge_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "resettoken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "session_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "court_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "referenceNumber",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "booking_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "notification_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "issue_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "reference",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "user_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "block_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "announcement_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "promotion_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "feedback_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "type",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "deliveryId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "api_token_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "check_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "cleanup_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "maintenance_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "incident_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "shift_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "help_id",
+      "value": "",
+      "type": "string"
+    }
+  ]
+}

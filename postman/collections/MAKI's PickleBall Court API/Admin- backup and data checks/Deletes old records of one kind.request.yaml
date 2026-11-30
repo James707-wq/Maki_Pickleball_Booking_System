@@ -1,0 +1,16 @@
+$kind: http-request
+description: |-
+  Deletes old records of one kind
+
+  **Access:** Staff sign-in (permission: `data`)
+
+  **Code:** `backend/routes/backupRoutes.js:196`
+url: "{{base_url}}/api/admin/data/cleanup/:id"
+method: POST
+pathVariables:
+  id: "{{cleanup_id}}"
+auth:
+  type: bearer
+  credentials:
+    token: "{{admin_token}}"
+order: 12000

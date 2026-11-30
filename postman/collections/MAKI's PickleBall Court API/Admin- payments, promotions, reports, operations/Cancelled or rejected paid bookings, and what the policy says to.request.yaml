@@ -1,0 +1,15 @@
+$kind: http-request
+name: Cancelled or rejected paid bookings, and what the policy says to refun
+description: |-
+  Cancelled or rejected paid bookings, and what the policy says to refund
+
+  **Access:** Staff sign-in (permission: `payments`)
+  **Feature:** AF-122, AF-137
+  **Code:** `backend/routes/adminOpsRoutes.js:150`
+url: "{{base_url}}/api/admin/refunds"
+method: GET
+auth:
+  type: bearer
+  credentials:
+    token: "{{admin_token}}"
+order: 4000

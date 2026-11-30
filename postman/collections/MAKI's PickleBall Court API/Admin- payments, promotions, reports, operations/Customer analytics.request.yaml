@@ -1,0 +1,14 @@
+$kind: http-request
+description: |-
+  Customer analytics: sign-ups and activity
+
+  **Access:** Staff sign-in (permission: `analytics`)
+  **Feature:** AF-134
+  **Code:** `backend/routes/adminOpsRoutes.js:638`
+url: "{{base_url}}/api/admin/analytics/users"
+method: GET
+auth:
+  type: bearer
+  credentials:
+    token: "{{admin_token}}"
+order: 31000

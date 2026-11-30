@@ -1,0 +1,14 @@
+$kind: http-request
+description: |-
+  Courts, prices and opening hours
+
+  **Access:** API token (scope: `courts:read`)
+
+  **Code:** `backend/routes/apiV1Routes.js:64`
+url: "{{base_url}}/api/v1/courts"
+method: GET
+auth:
+  type: bearer
+  credentials:
+    token: "{{vault:pickleball-api-token}}"
+order: 2000

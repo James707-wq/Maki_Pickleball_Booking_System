@@ -1,0 +1,14 @@
+$kind: http-request
+description: |-
+  Saved backups, automatic backup settings, record counts
+
+  **Access:** Staff sign-in (permission: `data`)
+
+  **Code:** `backend/routes/backupRoutes.js:42`
+url: "{{base_url}}/api/admin/backups"
+method: GET
+auth:
+  type: bearer
+  credentials:
+    token: "{{admin_token}}"
+order: 1000

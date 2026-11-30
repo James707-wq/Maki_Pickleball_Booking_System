@@ -1,0 +1,16 @@
+$kind: http-request
+description: |-
+  Signs out one device (your own sessions only)
+
+  **Access:** Customer sign-in
+
+  **Code:** `backend/routes/userRoutes.js:116`
+url: "{{base_url}}/api/users/sessions/:id"
+method: DELETE
+pathVariables:
+  id: "{{session_id}}"
+auth:
+  type: bearer
+  credentials:
+    token: "{{customer_token}}"
+order: 6000

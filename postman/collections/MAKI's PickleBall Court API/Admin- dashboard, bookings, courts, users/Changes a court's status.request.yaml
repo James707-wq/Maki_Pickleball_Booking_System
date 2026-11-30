@@ -1,0 +1,24 @@
+$kind: http-request
+description: |-
+  Changes a court's status (available, maintenance, closed...)
+
+  **Access:** Staff sign-in (permission: `courts.status`)
+  **Feature:** AF-110
+  **Code:** `backend/routes/adminRoutes.js:443`
+url: "{{base_url}}/api/admin/courts/:id/status"
+method: PATCH
+headers:
+  Content-Type: application/json
+pathVariables:
+  id: "{{court_id}}"
+body:
+  type: json
+  content: |-
+    {
+      "status": "available"
+    }
+auth:
+  type: bearer
+  credentials:
+    token: "{{admin_token}}"
+order: 12000

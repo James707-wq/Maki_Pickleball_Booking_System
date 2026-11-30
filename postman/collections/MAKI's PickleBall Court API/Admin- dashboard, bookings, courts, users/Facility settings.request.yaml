@@ -1,0 +1,14 @@
+$kind: http-request
+description: |-
+  Facility settings: hours, location, booking and cancellation rules
+
+  **Access:** Staff sign-in (permission: `settings`)
+
+  **Code:** `backend/routes/adminRoutes.js:525`
+url: "{{base_url}}/api/admin/settings"
+method: GET
+auth:
+  type: bearer
+  credentials:
+    token: "{{admin_token}}"
+order: 15000

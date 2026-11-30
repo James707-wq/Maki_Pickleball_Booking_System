@@ -12,8 +12,13 @@ const ApiTokenSchema = new mongoose.Schema(
     hash: { type: String, required: true, unique: true },     // SHA-256 of the whole token
     scopes: { type: [String], required: true },               // courts:read, bookings:read, customers:read, checkins:write
     rateLimit: {
-      limit: { type: Number, required: true, min: 1 },
-      window: { type: String, enum: ['minute', 'hour', 'day'], required: true },
+      limit: { type: Number, required: true, min: 1, default: 100 },
+      window: { type: String, enum: ['minute', 'hour', 'day'], required: true, default: 'minute' },
+    },
+    rateUsage: {
+      window: { type: String, enum: ['minute', 'hour', 'day'], default: null },
+      windowStart: { type: Date, default: null },
+      count: { type: Number, min: 0, default: 0 },
     },
     expiresAt: { type: Date, default: null },                 // null = never expires
     createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },

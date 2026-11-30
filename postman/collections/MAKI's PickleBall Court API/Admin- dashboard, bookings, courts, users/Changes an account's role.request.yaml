@@ -1,0 +1,24 @@
+$kind: http-request
+description: |-
+  Changes an account's role
+
+  **Access:** Staff sign-in (permission: `roles`)
+
+  **Code:** `backend/routes/adminRoutes.js:284`
+url: "{{base_url}}/api/admin/users/:id/role"
+method: PATCH
+headers:
+  Content-Type: application/json
+pathVariables:
+  id: "{{user_id}}"
+body:
+  type: json
+  content: |-
+    {
+      "role": "staff"
+    }
+auth:
+  type: bearer
+  credentials:
+    token: "{{admin_token}}"
+order: 7000

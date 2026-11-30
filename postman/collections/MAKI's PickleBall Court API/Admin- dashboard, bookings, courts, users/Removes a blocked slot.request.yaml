@@ -1,0 +1,16 @@
+$kind: http-request
+description: |-
+  Removes a blocked slot
+
+  **Access:** Staff sign-in (permission: `schedule`)
+
+  **Code:** `backend/routes/adminRoutes.js:712`
+url: "{{base_url}}/api/admin/blocks/:id"
+method: DELETE
+pathVariables:
+  id: "{{block_id}}"
+auth:
+  type: bearer
+  credentials:
+    token: "{{admin_token}}"
+order: 19000

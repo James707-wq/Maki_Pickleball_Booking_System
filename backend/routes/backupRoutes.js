@@ -51,7 +51,7 @@ router.get('/backups', authorize('data'), async (req, res) => {
       maxUploadMb: Math.round(B.MAX_UPLOAD_BYTES / 1048576),
       counts: data.counts,
       dataSize: data.dataSize,
-      security: twoStep.summary(req.user),
+      security: await twoStep.summary(req.user),
     });
   } catch (err) { fail(res, err); }
 });
@@ -156,6 +156,7 @@ router.post('/backups/restore', authorize('data'), async (req, res) => {
     const stay = Boolean(me && me.role === 'admin' && me.isActive !== false);
     const ended = await sessions.end(stay ? { _id: { $ne: req.sessionId } } : {}, { reason: 'Backup restored', by: req.user });
     res.locals.auditDetail = `${c.what}. Safety backup of the data before: ${result.safety.name}. ${ended} session(s) ended.`;
+    await require('../utils/integrations').status(); // the restored credentials decide whether the alert is emailed
     twoStep.alertAdmins(req, `${c.what.replace(/: it replaces all current data$/, '')}. The data from before was saved as ${result.safety.name}`, ALERT);
     res.json({
       success: true, restored: B.describeCounts(result.counts), missing: result.missing, safety: B.view(result.safety),

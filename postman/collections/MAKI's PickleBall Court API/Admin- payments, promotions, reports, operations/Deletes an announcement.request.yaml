@@ -1,0 +1,16 @@
+$kind: http-request
+description: |-
+  Deletes an announcement
+
+  **Access:** Staff sign-in (permission: `announcements`)
+
+  **Code:** `backend/routes/adminOpsRoutes.js:332`
+url: "{{base_url}}/api/admin/announcements/:id"
+method: DELETE
+pathVariables:
+  id: "{{announcement_id}}"
+auth:
+  type: bearer
+  credentials:
+    token: "{{admin_token}}"
+order: 14000

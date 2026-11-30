@@ -1,0 +1,26 @@
+$kind: http-request
+name: Step 2
+description: |-
+  Step 2: applies the new rate limit, confirmed with the one-time code
+
+  **Access:** Staff sign-in (permission: `settings`)
+
+  **Code:** `backend/routes/apiTokenAdminRoutes.js:229`
+url: "{{base_url}}/api/admin/api-tokens/:id/rate-limit"
+method: PUT
+headers:
+  Content-Type: application/json
+pathVariables:
+  id: "{{api_token_id}}"
+body:
+  type: json
+  content: |-
+    {
+      "challengeId": "{{challenge_id}}",
+      "otp": "{{otp}}"
+    }
+auth:
+  type: bearer
+  credentials:
+    token: "{{admin_token}}"
+order: 8000

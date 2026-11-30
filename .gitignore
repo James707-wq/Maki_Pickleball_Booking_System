@@ -2,3 +2,5 @@ node_modules/
 .env
 # backups hold customer data and password hashes: never commit them (admin -> Backup & restore)
 backend/backups/
+# Postman environments hold live API tokens (mkp_...): keep them on this computer
+postman/environments/

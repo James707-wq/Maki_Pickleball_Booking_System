@@ -1,0 +1,24 @@
+$kind: http-request
+description: |-
+  Sends a new one-time code for a token's limit change
+
+  **Access:** Staff sign-in (permission: `settings`)
+
+  **Code:** `backend/routes/apiTokenAdminRoutes.js:221`
+url: "{{base_url}}/api/admin/api-tokens/:id/rate-limit/verify/resend"
+method: POST
+headers:
+  Content-Type: application/json
+pathVariables:
+  id: "{{api_token_id}}"
+body:
+  type: json
+  content: |-
+    {
+      "challengeId": "{{challenge_id}}"
+    }
+auth:
+  type: bearer
+  credentials:
+    token: "{{admin_token}}"
+order: 7000

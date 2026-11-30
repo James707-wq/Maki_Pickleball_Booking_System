@@ -1,0 +1,24 @@
+$kind: http-request
+description: |-
+  Sets a booking's payment status (pending, paid, refunded)
+
+  **Access:** Staff sign-in (permission: `payments`)
+
+  **Code:** `backend/routes/adminRoutes.js:1090`
+url: "{{base_url}}/api/admin/bookings/:id/payment"
+method: PATCH
+headers:
+  Content-Type: application/json
+pathVariables:
+  id: "{{booking_id}}"
+body:
+  type: json
+  content: |-
+    {
+      "paymentStatus": "paid"
+    }
+auth:
+  type: bearer
+  credentials:
+    token: "{{admin_token}}"
+order: 29000

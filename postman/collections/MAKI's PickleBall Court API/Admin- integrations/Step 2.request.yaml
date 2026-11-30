@@ -1,0 +1,23 @@
+$kind: http-request
+description: |-
+  Step 2: applies the on/off change, confirmed with the one-time code
+
+  **Access:** Staff sign-in (permission: `settings`)
+
+  **Code:** `backend/routes/integrationRoutes.js:122`
+url: "{{base_url}}/api/admin/integrations"
+method: PUT
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "challengeId": "{{challenge_id}}",
+      "otp": "{{otp}}"
+    }
+auth:
+  type: bearer
+  credentials:
+    token: "{{admin_token}}"
+order: 4000

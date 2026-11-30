@@ -1,0 +1,14 @@
+$kind: http-request
+description: |-
+  Bookings whose proof of payment is waiting to be checked
+
+  **Access:** Staff sign-in (permission: `payments`)
+  **Feature:** AF-121
+  **Code:** `backend/routes/adminOpsRoutes.js:74`
+url: "{{base_url}}/api/admin/payments/verification"
+method: GET
+auth:
+  type: bearer
+  credentials:
+    token: "{{admin_token}}"
+order: 1000

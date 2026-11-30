@@ -1,0 +1,21 @@
+$kind: http-request
+description: |-
+  Settings for the Hours & rules and Location pages
+
+  **Access:** Staff sign-in (permission: `schedule or schedule.view`)
+  **Feature:** AF-113, AF-114
+  **Code:** `backend/routes/adminRoutes.js:605`
+url: "{{base_url}}/api/admin/schedule"
+method: GET
+queryParams:
+  - key: courtId
+    value: "{{court_id}}"
+    disabled: true
+  - key: date
+    value: "{{date}}"
+    disabled: true
+auth:
+  type: bearer
+  credentials:
+    token: "{{admin_token}}"
+order: 17000

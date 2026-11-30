@@ -1,0 +1,29 @@
+$kind: http-request
+description: |-
+  Creates a promo code (percent or fixed amount, dates, usage limit)
+
+  **Access:** Staff sign-in (permission: `promotions`)
+
+  **Code:** `backend/routes/adminOpsRoutes.js:357`
+url: "{{base_url}}/api/admin/promotions"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "code": "MKI-XXXXXX-XXXX",
+      "title": "Example title",
+      "description": "Example description",
+      "type": "percent",
+      "value": 10,
+      "usageLimit": 0,
+      "startsAt": "{{date}}",
+      "endsAt": "{{date}}"
+    }
+auth:
+  type: bearer
+  credentials:
+    token: "{{admin_token}}"
+order: 16000

@@ -1,0 +1,14 @@
+$kind: http-request
+description: |-
+  What resetting the integrations to defaults would change
+
+  **Access:** Staff sign-in (permission: `settings`)
+
+  **Code:** `backend/routes/integrationRoutes.js:516`
+url: "{{base_url}}/api/admin/integrations/reset"
+method: GET
+auth:
+  type: bearer
+  credentials:
+    token: "{{admin_token}}"
+order: 17000

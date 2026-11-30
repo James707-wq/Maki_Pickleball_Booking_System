@@ -1,0 +1,20 @@
+$kind: http-request
+description: |-
+  A court's slots on a date: available, booked, blocked or past
+
+  **Access:** Customer sign-in
+  **Feature:** UF-111, UF-114, UF-115
+  **Code:** `backend/routes/courtRoutes.js:59`
+url: "{{base_url}}/api/courts/:id/availability"
+method: GET
+queryParams:
+  - key: date
+    value: "{{date}}"
+    disabled: true
+pathVariables:
+  id: "{{court_id}}"
+auth:
+  type: bearer
+  credentials:
+    token: "{{customer_token}}"
+order: 3000

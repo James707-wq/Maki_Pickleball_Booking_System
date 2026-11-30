@@ -1,0 +1,23 @@
+$kind: http-request
+name: Sends a new one-time code for an on/off change
+description: |-
+  Sends a new one-time code for an on/off change
+
+  **Access:** Staff sign-in (permission: `settings`)
+
+  **Code:** `backend/routes/integrationRoutes.js:110`
+url: "{{base_url}}/api/admin/integrations/verify/resend"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "challengeId": "{{challenge_id}}"
+    }
+auth:
+  type: bearer
+  credentials:
+    token: "{{admin_token}}"
+order: 3000

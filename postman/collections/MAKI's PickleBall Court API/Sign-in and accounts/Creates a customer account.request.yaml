@@ -1,0 +1,31 @@
+$kind: http-request
+description: |-
+  Creates a customer account (sign-up)
+
+  **Access:** Public
+  **Feature:** UF-101
+  **Code:** `backend/routes/authRoutes.js:274`
+url: "{{base_url}}/api/auth/register"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "captchaToken": "",
+      "firstName": "Juan",
+      "lastName": "Dela Cruz",
+      "email": "player@example.com",
+      "phone": "09171234567",
+      "password": "ChangeMe123!"
+    }
+auth:
+  type: noauth
+scripts:
+  - type: afterResponse
+    code: |-
+      const r = pm.response.json();
+      if (r.token) { pm.collectionVariables.set('customer_token', r.token); console.log('Saved customer_token'); }
+    language: text/javascript
+order: 3000

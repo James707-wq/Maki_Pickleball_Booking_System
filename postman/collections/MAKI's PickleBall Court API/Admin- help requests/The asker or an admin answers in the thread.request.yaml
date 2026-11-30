@@ -1,0 +1,25 @@
+$kind: http-request
+description: |-
+  The asker or an admin answers in the thread (the other side is told)
+
+  **Access:** Staff sign-in (permission: `dashboard`)
+
+  **Code:** `backend/routes/helpRoutes.js:64`
+url: "{{base_url}}/api/admin/help/:id/reply"
+method: POST
+headers:
+  Content-Type: application/json
+pathVariables:
+  id: "{{help_id}}"
+body:
+  type: json
+  content: |-
+    {
+      "message": "Example message",
+      "status": "closed"
+    }
+auth:
+  type: bearer
+  credentials:
+    token: "{{admin_token}}"
+order: 3000

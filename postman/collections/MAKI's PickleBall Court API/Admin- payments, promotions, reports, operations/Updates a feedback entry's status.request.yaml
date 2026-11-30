@@ -1,0 +1,24 @@
+$kind: http-request
+description: |-
+  Updates a feedback entry's status
+
+  **Access:** Staff sign-in (permission: `feedback`)
+
+  **Code:** `backend/routes/adminOpsRoutes.js:421`
+url: "{{base_url}}/api/admin/feedback/:id"
+method: PATCH
+headers:
+  Content-Type: application/json
+pathVariables:
+  id: "{{feedback_id}}"
+body:
+  type: json
+  content: |-
+    {
+      "status": "reviewed"
+    }
+auth:
+  type: bearer
+  credentials:
+    token: "{{admin_token}}"
+order: 21000

@@ -1,0 +1,27 @@
+$kind: http-request
+description: |-
+  Open sessions (or recently ended ones), newest activity first
+
+  **Access:** Staff sign-in (permission: `sessions`)
+
+  **Code:** `backend/routes/sessionAdminRoutes.js:21`
+url: "{{base_url}}/api/admin/sessions"
+method: GET
+queryParams:
+  - key: page
+    value: "1"
+    disabled: true
+  - key: status
+    value: ""
+    disabled: true
+  - key: portal
+    value: customer
+    disabled: true
+  - key: q
+    value: ""
+    disabled: true
+auth:
+  type: bearer
+  credentials:
+    token: "{{admin_token}}"
+order: 1000

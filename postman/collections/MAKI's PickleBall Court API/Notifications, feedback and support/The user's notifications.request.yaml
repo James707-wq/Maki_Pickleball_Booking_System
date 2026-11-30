@@ -1,0 +1,24 @@
+$kind: http-request
+description: |-
+  The user's notifications (unread filter, paging)
+
+  **Access:** Customer sign-in
+  **Feature:** UF-128
+  **Code:** `backend/routes/engageRoutes.js:40`
+url: "{{base_url}}/api/notifications"
+method: GET
+queryParams:
+  - key: limit
+    value: "20"
+    disabled: true
+  - key: filter
+    value: ""
+    disabled: true
+  - key: before
+    value: ""
+    disabled: true
+auth:
+  type: bearer
+  credentials:
+    token: "{{customer_token}}"
+order: 2000

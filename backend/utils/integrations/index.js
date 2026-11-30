@@ -1,7 +1,7 @@
 /**
  * Third-party services and whether each one is running.
- *   configured = its keys are in backend/.env (maps and weather need none; the custom API's address and
- *                secret are saved from the admin console instead)
+ *   configured = its keys are in backend/.env or the admin console (maps and weather need none; the custom
+ *                API's address and secret are saved from the admin console instead)
  *   switchedOn = an admin hasn't turned it off (admin -> Integrations)
  *   active     = configured AND switchedOn - the only thing the rest of the code should check
  * Never expose secrets from here.
@@ -9,6 +9,16 @@
 const { open } = require('../secretBox');
 
 const env = (k) => String(process.env[k] || '').trim();
+const CREDENTIAL_KEYS = {
+  googleSignIn: [
+    'GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET', 'CUSTOM_GOOGLE_CLIENT_ID', 'CUSTOM_GOOGLE_CLIENT_SECRET',
+    'GOOGLE_CALLBACK_URL', 'GOOGLE_AUTH_CALLS_PER_MINUTE',
+  ],
+  googleCalendar: ['GOOGLE_CALENDAR_ID', 'GOOGLE_SERVICE_ACCOUNT_EMAIL', 'GOOGLE_PRIVATE_KEY'],
+  turnstile: ['TURNSTILE_SITE_KEY', 'TURNSTILE_SECRET_KEY'],
+  email: ['RESEND_API_KEY', 'RESEND_API_URL', 'EMAIL_FROM', 'EMAIL_HOST', 'EMAIL_PORT', 'EMAIL_USER', 'EMAIL_PASS'],
+};
+const credentialService = Object.fromEntries(Object.entries(CREDENTIAL_KEYS).flatMap(([name, keys]) => keys.map((key) => [key, name])));
 
 /**
  * Google Sign-In client IDs, one per sign-in page:
@@ -16,9 +26,34 @@ const env = (k) => String(process.env[k] || '').trim();
  *   customer = CUSTOM_GOOGLE_CLIENT_ID on the customer login and sign-up pages, or GOOGLE_CLIENT_ID when it isn't set
  */
 const googleClientIds = () => ({
-  staff: env('GOOGLE_CLIENT_ID'),
-  customer: env('CUSTOM_GOOGLE_CLIENT_ID') || env('GOOGLE_CLIENT_ID'),
+  staff: value('GOOGLE_CLIENT_ID'),
+  customer: value('CUSTOM_GOOGLE_CLIENT_ID') || value('GOOGLE_CLIENT_ID'),
 });
+
+function googleCallbackUrl() {
+  const configuredUrl = value('GOOGLE_CALLBACK_URL');
+  if (configuredUrl) return configuredUrl;
+  const clientUrl = env('CLIENT_URL');
+  if (!clientUrl) return '';
+  try { return new URL('/api/auth/google/callback', clientUrl).toString(); } catch (err) { return ''; }
+}
+
+async function googleOAuthConfig(who) {
+  await switches();
+  const values = Object.fromEntries(CREDENTIAL_KEYS.googleSignIn.map((key) => [key, value(key)]));
+  const customer = who === 'customer';
+  const ownCustomerClient = customer && Boolean(values.CUSTOM_GOOGLE_CLIENT_ID);
+  const clientId = ownCustomerClient ? values.CUSTOM_GOOGLE_CLIENT_ID : values.GOOGLE_CLIENT_ID;
+  const clientSecret = ownCustomerClient
+    ? values.CUSTOM_GOOGLE_CLIENT_SECRET || (clientId === values.GOOGLE_CLIENT_ID ? values.GOOGLE_CLIENT_SECRET : '')
+    : values.GOOGLE_CLIENT_SECRET;
+  return {
+    clientId,
+    clientSecret,
+    callbackUrl: googleCallbackUrl(),
+    callsPerMinute: Number(values.GOOGLE_AUTH_CALLS_PER_MINUTE) || 20,
+  };
+}
 
 const NAMES = ['googleSignIn', 'googleCalendar', 'turnstile', 'maps', 'weather', 'email', 'qrCheckin', 'webhook'];
 /** Names people see (security codes, alert emails). Keep in step with INTEGRATIONS in frontend/js/admin.js. */
@@ -30,15 +65,68 @@ const LABELS = {
 
 /* On/off switches (and the custom API's saved settings) live in the Settings document; cached briefly so checks stay cheap. */
 const CACHE_MS = 15 * 1000;
-let cache = { at: 0, switches: null, webhook: null };
+let cache = { at: 0, switches: null, webhook: null, credentials: {}, credentialState: {} };
+
+function savedCredentials(settings) {
+  const saved = settings.integrationCredentials || {};
+  const credentials = {};
+  const credentialState = {};
+  for (const [service, keys] of Object.entries(CREDENTIAL_KEYS)) {
+    const stored = saved[service] || {};
+    credentials[service] = {};
+    credentialState[service] = {};
+    for (const key of keys) {
+      const sealed = String(stored[key] || '');
+      const text = sealed ? open(sealed) : '';
+      let plain = '';
+      let readable = !sealed;
+      if (sealed && text.startsWith('credential:v1:')) {
+        try {
+          const parsed = JSON.parse(text.slice('credential:v1:'.length));
+          if (parsed && typeof parsed.value === 'string') {
+            plain = parsed.value;
+            readable = true;
+          }
+        } catch (err) {
+          readable = false;
+        }
+      } else if (sealed && text) {
+        plain = text;
+        readable = true;
+      }
+      credentials[service][key] = plain;
+      credentialState[service][key] = {
+        saved: Boolean(sealed),
+        readable,
+      };
+      if (sealed && !readable) console.error(`Could not read the saved ${key} integration credential; check JWT_SECRET or replace it under Integrations.`);
+    }
+  }
+  return { credentials, credentialState };
+}
+
+/** Effective provider value: an admin-saved credential takes precedence over backend/.env. */
+function value(key) {
+  const service = credentialService[key];
+  const saved = service && cache.credentialState[service] && cache.credentialState[service][key];
+  if (saved && saved.saved && saved.readable) {
+    const stored = cache.credentials[service] && cache.credentials[service][key];
+    return String(stored || '').trim();
+  }
+  return env(key);
+}
 
 const configured = {
-  googleSignIn: () => Boolean(env('GOOGLE_CLIENT_ID') || env('CUSTOM_GOOGLE_CLIENT_ID')),
-  googleCalendar: () => Boolean(env('GOOGLE_CALENDAR_ID') && env('GOOGLE_SERVICE_ACCOUNT_EMAIL') && env('GOOGLE_PRIVATE_KEY')),
-  turnstile: () => Boolean(env('TURNSTILE_SITE_KEY') && env('TURNSTILE_SECRET_KEY')),
+  googleSignIn: () => Boolean(googleCallbackUrl() && (
+    (value('GOOGLE_CLIENT_ID') && value('GOOGLE_CLIENT_SECRET'))
+    || (value('CUSTOM_GOOGLE_CLIENT_ID') && (value('CUSTOM_GOOGLE_CLIENT_SECRET')
+      || (value('CUSTOM_GOOGLE_CLIENT_ID') === value('GOOGLE_CLIENT_ID') && value('GOOGLE_CLIENT_SECRET'))))
+  )),
+  googleCalendar: () => Boolean(value('GOOGLE_CALENDAR_ID') && value('GOOGLE_SERVICE_ACCOUNT_EMAIL') && value('GOOGLE_PRIVATE_KEY')),
+  turnstile: () => Boolean(value('TURNSTILE_SITE_KEY') && value('TURNSTILE_SECRET_KEY')),
   maps: () => true,    // Leaflet + OpenStreetMap: no key needed
   weather: () => true, // Open-Meteo: no key needed
-  email: () => Boolean(env('RESEND_API_KEY') || (env('EMAIL_HOST') && env('EMAIL_USER') && env('EMAIL_PASS'))),
+  email: () => Boolean(value('RESEND_API_KEY') || (value('EMAIL_HOST') && value('EMAIL_USER') && value('EMAIL_PASS'))),
   qrCheckin: () => true, // built in: no key needed
   // an address and a readable signing secret saved under admin -> Integrations (filled in by switches())
   webhook: () => Boolean(cache.webhook && cache.webhook.url && cache.webhook.secretOk),
@@ -51,9 +139,12 @@ async function switches() {
     const s = await Settings.get();
     const saved = (s.integrationSwitches && s.integrationSwitches.toObject ? s.integrationSwitches.toObject() : s.integrationSwitches) || {};
     const w = s.webhook || {};
+    const credentials = savedCredentials(s);
     cache = {
       at: Date.now(),
       switches: Object.fromEntries(NAMES.map((n) => [n, saved[n] !== false])),
+      credentials: credentials.credentials,
+      credentialState: credentials.credentialState,
       // never the secret itself: only whether it can be used
       webhook: { url: w.url || '', secretOk: Boolean(open(w.secret)), events: [...(w.events || [])], includeContact: Boolean(w.includeContact) },
     };
@@ -64,8 +155,30 @@ async function switches() {
   return cache.switches;
 }
 
-/** Call after saving the switches (or the custom API's settings) so the change applies at once. */
-const forgetSwitches = () => { cache = { at: 0, switches: null, webhook: null }; };
+/** Call after saving switches, provider credentials or the custom API's settings so changes apply at once. */
+const forgetSwitches = () => { cache = { at: 0, switches: null, webhook: null, credentials: {}, credentialState: {} }; };
+
+/** Read the effective values for one provider after loading the saved settings. */
+async function credentialValues(service) {
+  await switches();
+  if (!CREDENTIAL_KEYS[service]) throw new Error(`Unknown integration credential service: ${service}`);
+  return Object.fromEntries(CREDENTIAL_KEYS[service].map((key) => [key, value(key)]));
+}
+
+/** Safe admin metadata only: whether each credential is saved, from .env, or missing. */
+async function credentialStatus() {
+  await switches();
+  return Object.fromEntries(Object.entries(CREDENTIAL_KEYS).map(([service, keys]) => [service, keys.map((key) => {
+    const state = cache.credentialState[service] && cache.credentialState[service][key] || { saved: false, readable: true };
+    const savedValue = cache.credentials[service] && cache.credentials[service][key];
+    return {
+      key,
+      source: state.saved ? (state.readable ? 'admin' : 'unreadable') : env(key) ? 'env' : 'none',
+      ignoredEnv: Boolean(state.saved && state.readable && !savedValue && env(key)),
+      hasValue: Boolean(value(key)),
+    };
+  })]));
+}
 
 /** Each switch's default position, as declared in models/Settings.js (on, for every service today). */
 function defaultSwitches() {
@@ -94,9 +207,9 @@ async function webhookSettings() {
 
 /** Is this service configured and switched on? */
 async function isActive(name) {
-  if (name === 'webhook') await switches(); // its "configured" comes from the database, loaded with the switches
+  const sw = await switches(); // loads provider credentials and the custom API settings too
   if (!configured[name] || !configured[name]()) return false;
-  return (await switches())[name] !== false;
+  return sw[name] !== false;
 }
 
 async function status() {
@@ -107,18 +220,30 @@ async function status() {
     out[n] = { configured: c, switchedOn: sw[n] !== false, active: c && sw[n] !== false };
   }
   // which Google client each sign-in page uses (the admin Integrations page explains it)
-  out.googleSignIn.staffClient = Boolean(env('GOOGLE_CLIENT_ID'));
-  out.googleSignIn.customerClient = env('CUSTOM_GOOGLE_CLIENT_ID') ? 'own' : env('GOOGLE_CLIENT_ID') ? 'shared' : 'none';
+  out.googleSignIn.staffClient = Boolean(value('GOOGLE_CLIENT_ID') && value('GOOGLE_CLIENT_SECRET'));
+  const customerId = value('CUSTOM_GOOGLE_CLIENT_ID');
+  const customerSecret = value('CUSTOM_GOOGLE_CLIENT_SECRET');
+  if (customerId && customerId !== value('GOOGLE_CLIENT_ID')) out.googleSignIn.customerClient = customerSecret ? 'own' : 'none';
+  else if (customerId) out.googleSignIn.customerClient = out.googleSignIn.staffClient || customerSecret ? 'shared' : 'none'; // same ID as staff
+  else out.googleSignIn.customerClient = out.googleSignIn.staffClient ? 'shared' : 'none';
   return out;
 }
 
 /** Safe, public values the admin login page needs. */
 async function publicConfig() {
-  const google = (await isActive('googleSignIn')) ? googleClientIds() : { staff: '', customer: '' };
+  const google = await isActive('googleSignIn') ? {
+    staff: await googleOAuthConfig('staff'),
+    customer: await googleOAuthConfig('customer'),
+  } : { staff: {}, customer: {} };
   return {
-    googleClientId: google.staff,             // admin sign-in page
-    customerGoogleClientId: google.customer,  // customer login and sign-up pages
-    turnstileSiteKey: (await isActive('turnstile')) ? env('TURNSTILE_SITE_KEY') : '',
+    googleClientId: google.staff.clientId || '',
+    customerGoogleClientId: google.customer.clientId || '',
+    googleSignIn: {
+      staff: Boolean(google.staff.clientId && google.staff.clientSecret && google.staff.callbackUrl),
+      customer: Boolean(google.customer.clientId && google.customer.clientSecret && google.customer.callbackUrl),
+    },
+    googleCallbackUrl: google.staff.callbackUrl || google.customer.callbackUrl || googleCallbackUrl(),
+    turnstileSiteKey: (await isActive('turnstile')) ? value('TURNSTILE_SITE_KEY') : '',
     // read-only flags so customer pages know what to show; changing them is admin-only
     features: {
       map: await isActive('maps'),
@@ -131,6 +256,6 @@ async function publicConfig() {
 }
 
 module.exports = {
-  env, NAMES, LABELS, configured, isActive, status, publicConfig, forgetSwitches, webhookSettings, googleClientIds,
-  defaultSwitches, planReset,
+  env, value, NAMES, LABELS, CREDENTIAL_KEYS, configured, isActive, status, publicConfig, forgetSwitches, webhookSettings,
+  googleClientIds, googleOAuthConfig, googleCallbackUrl, credentialValues, credentialStatus, defaultSwitches, planReset,
 };

@@ -1,0 +1,14 @@
+$kind: http-request
+description: |-
+  Syncs upcoming bookings to Google Calendar
+
+  **Access:** Staff sign-in (permission: `settings`)
+
+  **Code:** `backend/routes/integrationRoutes.js:339`
+url: "{{base_url}}/api/admin/integrations/calendar/sync"
+method: POST
+auth:
+  type: bearer
+  credentials:
+    token: "{{admin_token}}"
+order: 10000

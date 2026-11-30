@@ -1,0 +1,24 @@
+$kind: http-request
+description: |-
+  Customer cancels a booking (cancellation policy applies; a paid booking goes to Refunds)
+
+  **Access:** Customer sign-in
+  **Feature:** UF-123, UF-126, AF-137, AF-122
+  **Code:** `backend/routes/bookingRoutes.js:208`
+url: "{{base_url}}/api/bookings/:id/cancel"
+method: PATCH
+headers:
+  Content-Type: application/json
+pathVariables:
+  id: "{{booking_id}}"
+body:
+  type: json
+  content: |-
+    {
+      "reason": "Example reason"
+    }
+auth:
+  type: bearer
+  credentials:
+    token: "{{customer_token}}"
+order: 5000

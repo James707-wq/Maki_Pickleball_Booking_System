@@ -1,0 +1,26 @@
+$kind: http-request
+description: |-
+  Reports a problem to the facility
+
+  **Access:** Customer sign-in
+  **Feature:** UF-134
+  **Code:** `backend/routes/engageRoutes.js:134`
+url: "{{base_url}}/api/issues"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "captchaToken": "",
+      "bookingId": "{{booking_id}}",
+      "category": "",
+      "subject": "",
+      "message": "Example message"
+    }
+auth:
+  type: bearer
+  credentials:
+    token: "{{customer_token}}"
+order: 10000

@@ -1,0 +1,14 @@
+$kind: http-request
+description: |-
+  Revenue analytics over a period
+
+  **Access:** Staff sign-in (permission: `analytics`)
+  **Feature:** AF-133
+  **Code:** `backend/routes/adminOpsRoutes.js:608`
+url: "{{base_url}}/api/admin/analytics/revenue"
+method: GET
+auth:
+  type: bearer
+  credentials:
+    token: "{{admin_token}}"
+order: 30000

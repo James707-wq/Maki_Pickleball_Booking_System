@@ -15,11 +15,35 @@ const SCOPES = {
   'checkins:write': { label: 'Check customers in', can: 'check customers in' },
 };
 const WINDOWS = { minute: 60, hour: 3600, day: 86400 }; // seconds
+const DEFAULT_RATE_LIMIT = 100;
+const DEFAULT_RATE_WINDOW = 'minute';
 const EXPIRY_DAYS = [7, 30, 90, 365];
 const MAX_ACTIVE = 20;
 const MAX_DAYS = 366;
 const TOKEN_RE = /^mkp_[A-Za-z0-9_-]{43}$/;
 const MANILA_MS = 8 * 3600e3;
+
+function isValidRecord(token) {
+  return Boolean(token
+    && Array.isArray(token.scopes)
+    && token.scopes.length
+    && token.scopes.every((scope) => Object.prototype.hasOwnProperty.call(SCOPES, scope))
+    && (!token.scopes.includes('customers:read') || token.scopes.includes('bookings:read'))
+    && token.rateLimit
+    && Number.isInteger(token.rateLimit.limit)
+    && token.rateLimit.limit >= 1
+    && token.rateLimit.limit <= 100000
+    && WINDOWS[token.rateLimit.window]);
+}
+
+/**
+ * When the current fixed window began (ms): minutes and hours start on the clock, and a day starts at midnight
+ * Philippine time like every other day in the app (not 8:00 AM, which is midnight UTC).
+ */
+function windowStartMs(window, nowMs) {
+  const size = WINDOWS[window] * 1000;
+  return Math.floor((nowMs + MANILA_MS) / size) * size - MANILA_MS;
+}
 
 const hashToken = (token) => crypto.createHash('sha256').update(String(token)).digest('hex');
 /** A new token, its hash, and the part admins may see again. */
@@ -41,13 +65,32 @@ function apiLimitNow() {
   return api && !api.off ? { limit: api.limit, windowSeconds: api.windowSeconds, text: `${api.limit} per ${api.per}` } : null;
 }
 
-/** Problems that only another token can cause: the same name, or too many tokens. */
-async function clashes(name, now = new Date()) {
+/** Checks a per-token rate limit against the current app-wide API ceiling. */
+function checkRateLimit(value, { apiLimit = apiLimitNow() } = {}) {
+  const problems = [];
+  const r = value || {};
+  const limit = Number(r.limit);
+  const window = String(r.window || '');
+  if (!WINDOWS[window]) problems.push('Choose a rate limit per minute, hour or day');
+  else if (!Number.isInteger(limit) || limit < 1 || limit > 100000) problems.push('The rate limit must be a whole number from 1 to 100000');
+  else if (apiLimit && limit / WINDOWS[window] > apiLimit.limit / apiLimit.windowSeconds) {
+    const most = Math.max(1, Math.floor((apiLimit.limit / apiLimit.windowSeconds) * WINDOWS[window]));
+    problems.push(`${limit} per ${window} is more than the API allows anyone (${apiLimit.text}): use at most ${most} per ${window}`);
+  }
+  return problems.length ? { problems } : { settings: { limit, window } };
+}
+
+/**
+ * Problems that only another token can cause: the same name, or too many tokens. `except`: the token a new one
+ * replaces, which is revoked as the new one is made, so its name and its place may be taken over.
+ */
+async function clashes(name, now = new Date(), { except = null } = {}) {
   const out = [];
-  if (await ApiToken.exists({ name: new RegExp(`^${escapeRegex(name)}$`, 'i'), ...activeFilter(now) })) {
+  const others = except ? { _id: { $ne: except } } : {};
+  if (await ApiToken.exists({ name: new RegExp(`^${escapeRegex(name)}$`, 'i'), ...activeFilter(now), ...others })) {
     out.push(`There is already a token called "${name}". Pick another name, or revoke that one first`);
   }
-  if ((await ApiToken.countDocuments(activeFilter(now))) >= MAX_ACTIVE) {
+  if ((await ApiToken.countDocuments({ ...activeFilter(now), ...others })) >= MAX_ACTIVE) {
     out.push(`There are already ${MAX_ACTIVE} tokens in use. Revoke ones you no longer need first`);
   }
   return out;
@@ -57,7 +100,7 @@ async function clashes(name, now = new Date()) {
  * Checks what an admin asked for, before anything is saved: { settings } or { problems } (all of them at once, so the
  * form can show every one). body: { name, scopes: [...], rateLimit: { limit, window }, expires: { days } | { date } | { never: true } }
  */
-async function checkSettings(body, { apiLimit = apiLimitNow(), now = new Date() } = {}) {
+async function checkSettings(body, { apiLimit = apiLimitNow(), now = new Date(), replaces = null } = {}) {
   const b = body || {};
   const problems = [];
 
@@ -73,15 +116,8 @@ async function checkSettings(body, { apiLimit = apiLimitNow(), now = new Date() 
     problems.push(`"${SCOPES['customers:read'].label}" only works together with "${SCOPES['bookings:read'].label}"`);
   }
 
-  const r = b.rateLimit || {};
-  const limit = Number(r.limit);
-  const window = String(r.window || '');
-  if (!WINDOWS[window]) problems.push('Choose a rate limit per minute, hour or day');
-  else if (!Number.isInteger(limit) || limit < 1 || limit > 100000) problems.push('The rate limit must be a whole number from 1 to 100000');
-  else if (apiLimit && limit / WINDOWS[window] > apiLimit.limit / apiLimit.windowSeconds) {
-    const most = Math.max(1, Math.floor((apiLimit.limit / apiLimit.windowSeconds) * WINDOWS[window]));
-    problems.push(`${limit} per ${window} is more than the API allows anyone (${apiLimit.text}): use at most ${most} per ${window}`);
-  }
+  const rate = checkRateLimit(b.rateLimit, { apiLimit });
+  if (rate.problems) problems.push(...rate.problems);
 
   let expiresAt = null;
   const e = b.expires || {};
@@ -94,22 +130,44 @@ async function checkSettings(body, { apiLimit = apiLimitNow(), now = new Date() 
     else if (expiresAt - now > MAX_DAYS * 864e5) problems.push('The expiry date can be at most a year from today');
   } else problems.push('Choose when the token expires');
 
-  if (name && name.length <= 60) problems.push(...(await clashes(name, now)));
+  if (name && name.length <= 60) problems.push(...(await clashes(name, now, { except: replaces })));
   if (problems.length) return { problems };
-  return { settings: { name, scopes, rateLimit: { limit, window }, expiresAt } };
+  return { settings: { name, scopes, rateLimit: rate.settings, expiresAt } };
 }
 
-/** "Make API token "Door panel": check customers in; 20 per minute; expires 17 Feb 2027" */
-function describe(s) {
-  return `Make API token "${s.name}": ${sentence(s.scopes.map((x) => SCOPES[x].can))}; ${s.rateLimit.limit} per ${s.rateLimit.window}; `
+/**
+ * "Make API token "Door panel": check customers in; 20 per minute; expires 17 Feb 2027"
+ * replacing: the name of the token it replaces: "Replace API token "Old" with "Door panel": ...; "Old" stops working at once"
+ */
+function describe(s, { replacing = '' } = {}) {
+  const what = `${sentence(s.scopes.map((x) => SCOPES[x].can))}; ${s.rateLimit.limit} per ${s.rateLimit.window}; `
     + `${s.expiresAt ? `expires ${day(s.expiresAt)}` : 'never expires'}`;
+  return replacing
+    ? `Replace API token "${replacing}" with "${s.name}": ${what}; "${replacing}" stops working at once`
+    : `Make API token "${s.name}": ${what}`;
 }
 
 /** A token for the admin console (never the hash). */
 function view(t, now = new Date()) {
-  const status = t.revokedAt ? 'revoked' : t.expiresAt && new Date(t.expiresAt) <= now ? 'expired' : 'active';
+  const status = t.revokedAt ? 'revoked' : t.expiresAt && new Date(t.expiresAt) <= now ? 'expired' : isValidRecord(t) ? 'active' : 'invalid';
+  const limit = t.rateLimit && Number.isInteger(t.rateLimit.limit) ? t.rateLimit.limit : DEFAULT_RATE_LIMIT;
+  const window = t.rateLimit && WINDOWS[t.rateLimit.window] ? t.rateLimit.window : DEFAULT_RATE_WINDOW;
+  const windowSeconds = WINDOWS[window];
+  const windowMs = windowSeconds * 1000;
+  const windowStart = windowStartMs(window, now.getTime());
+  const storedStart = t.rateUsage && t.rateUsage.windowStart ? new Date(t.rateUsage.windowStart).getTime() : null;
+  const sameWindow = t.rateUsage && t.rateUsage.window === window && storedStart === windowStart;
+  const used = sameWindow ? Math.max(0, Number(t.rateUsage.count) || 0) : 0;
+  const remaining = Math.max(0, limit - used);
   return {
-    id: String(t._id), name: t.name, prefix: t.prefix, scopes: t.scopes, rateLimit: { limit: t.rateLimit.limit, window: t.rateLimit.window },
+    id: String(t._id), name: t.name, prefix: t.prefix, scopes: t.scopes, rateLimit: { limit, window },
+    usage: {
+      used,
+      remaining,
+      percentage: Math.min(100, Math.round((used / limit) * 100)),
+      windowSeconds,
+      resetsAt: new Date(windowStart + windowMs),
+    },
     expiresAt: t.expiresAt || null, status, createdAt: t.createdAt, createdByName: t.createdByName || '',
     lastUsedAt: t.lastUsedAt || null, lastUsedIp: t.lastUsedIp || '', revokedAt: t.revokedAt || null, revokedByName: t.revokedByName || '',
   };
@@ -118,6 +176,6 @@ function view(t, now = new Date()) {
 const scopeList = Object.entries(SCOPES).map(([id, s]) => ({ id, label: s.label, can: s.can }));
 
 module.exports = {
-  SCOPES, WINDOWS, EXPIRY_DAYS, MAX_ACTIVE, TOKEN_RE, scopeList,
-  hashToken, newToken, checkSettings, clashes, describe, view, apiLimitNow, day,
+  SCOPES, WINDOWS, DEFAULT_RATE_LIMIT, DEFAULT_RATE_WINDOW, EXPIRY_DAYS, MAX_ACTIVE, TOKEN_RE, scopeList,
+  hashToken, newToken, isValidRecord, checkRateLimit, checkSettings, clashes, describe, view, apiLimitNow, day, windowStartMs,
 };

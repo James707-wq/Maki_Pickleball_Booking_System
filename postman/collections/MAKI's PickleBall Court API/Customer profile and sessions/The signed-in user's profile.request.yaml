@@ -1,0 +1,14 @@
+$kind: http-request
+description: |-
+  The signed-in user's profile
+
+  **Access:** Customer sign-in
+  **Feature:** UF-105, AF-103
+  **Code:** `backend/routes/userRoutes.js:39`
+url: "{{base_url}}/api/users/profile"
+method: GET
+auth:
+  type: bearer
+  credentials:
+    token: "{{customer_token}}"
+order: 1000

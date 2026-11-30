@@ -3,21 +3,29 @@ const nodemailer = require('nodemailer');
 /**
  * One pooled SMTP connection, reused by every email. A burst of emails (an alert to every admin, then a
  * security code) logs in once instead of once per email, so Gmail doesn't refuse with "try again later".
- * Created on first use, after backend/.env has been loaded.
+ * Created on first use, after backend/.env and admin-saved integration credentials have been loaded.
  */
 let smtp = null;
-function smtpTransport() {
+let smtpKey = '';
+function smtpTransport(config) {
+  // rebuilt when the settings in use change (a backup restore, or another server saving new credentials)
+  const key = JSON.stringify([config.EMAIL_HOST, config.EMAIL_PORT, config.EMAIL_USER, config.EMAIL_PASS]);
+  if (smtp && smtpKey !== key) {
+    smtp.close();
+    smtp = null;
+  }
   if (!smtp) {
-    const port = Number(process.env.EMAIL_PORT);
+    smtpKey = key;
+    const port = Number(config.EMAIL_PORT || 587);
     smtp = nodemailer.createTransport({
       pool: true,
       maxConnections: 3,
-      host: process.env.EMAIL_HOST,
+      host: config.EMAIL_HOST,
       port,
       secure: port === 465,
       auth: {
-        user: process.env.EMAIL_USER,
-        pass: process.env.EMAIL_PASS,
+        user: config.EMAIL_USER,
+        pass: config.EMAIL_PASS,
       },
       connectionTimeout: 15000, // give up on an unreachable server in seconds, not nodemailer's 2 minutes
       greetingTimeout: 15000,
@@ -33,12 +41,13 @@ function smtpTransport() {
  * attachments: [{ filename, content (string or Buffer), contentType }]
  */
 const sendEmail = async ({ to, subject, html, attachments }) => {
-  const from = process.env.EMAIL_FROM || process.env.EMAIL_USER;
+  const config = await require('./integrations').credentialValues('email');
+  const from = config.EMAIL_FROM || config.EMAIL_USER;
 
-  if (process.env.RESEND_API_KEY) {
-    const r = await fetch(process.env.RESEND_API_URL || 'https://api.resend.com/emails', {
+  if (config.RESEND_API_KEY) {
+    const r = await fetch(config.RESEND_API_URL || 'https://api.resend.com/emails', {
       method: 'POST',
-      headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
+      headers: { Authorization: `Bearer ${config.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({
         from: from || "MAKI's PickleBall Court <onboarding@resend.dev>",
         to: [to], subject, html,
@@ -57,7 +66,13 @@ const sendEmail = async ({ to, subject, html, attachments }) => {
     return;
   }
 
-  await smtpTransport().sendMail({ from, to, subject, html, attachments });
+  await smtpTransport(config).sendMail({ from, to, subject, html, attachments });
+};
+
+sendEmail.forgetTransport = () => {
+  if (smtp) smtp.close();
+  smtp = null;
+  smtpKey = '';
 };
 
 module.exports = sendEmail;

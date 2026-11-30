@@ -96,17 +96,20 @@
     const captcha = Integrations.mountTurnstile('#captcha', (t) => showMsg(document.getElementById('msg'), t));
     Integrations.mountGoogle(document.getElementById('googleBox'), document.getElementById('googleBtn'), {
       text: 'signup_with',
-      onCredential: async (credential) => {
+      onCredential: async (result) => {
         busy(true, 'Signing up with Google…');
         try {
-          const data = await apiRequest('/auth/google', { method: 'POST', body: { credential } });
-          localStorage.setItem('token', data.token);
+          const token = typeof result === 'string'
+            ? (await apiRequest('/auth/google', { method: 'POST', body: { credential: result } })).token
+            : result.token;
+          localStorage.setItem('token', token);
           window.location.href = 'dashboard.html';
         } catch (err) {
           busy(false);
           showMsg(document.getElementById('msg'), err.message);
         }
       },
+      onError: (message) => showMsg(document.getElementById('msg'), message),
     });
 
     document.getElementById('registerForm').addEventListener('submit', async (e) => {

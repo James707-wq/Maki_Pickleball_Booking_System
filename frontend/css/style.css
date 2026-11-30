@@ -731,6 +731,11 @@ body.auth { background: #fff; }
 .oauth { display: grid; gap: 14px; margin: 14px 0 0; opacity: 0; transform: translateY(-4px); transition: opacity .3s var(--ease), transform .3s var(--ease); }
 .oauth.is-ready { opacity: 1; transform: none; }
 .oauth-btn { min-height: 44px; display: flex; justify-content: center; }
+.google-oauth-button { width: 100%; min-height: 44px; display: flex; align-items: center; justify-content: center; gap: 10px; border: 1px solid #c8d0d9; border-radius: 8px; background: #fff; color: #263445; font: inherit; font-weight: 600; cursor: pointer; }
+.google-oauth-button:hover { background: #f7f9fb; border-color: #9da9b7; }
+.google-oauth-button:focus-visible { outline: 3px solid rgba(11, 79, 168, .28); outline-offset: 2px; }
+.google-oauth-button:disabled { cursor: progress; opacity: .7; }
+.google-oauth-mark { color: #4285f4; font-size: 1.15em; font-weight: 800; }
 .oauth .divider { margin-top: 2px; }
 .captcha { display: flex; justify-content: center; }
 .captcha:not(:empty) { margin-top: 14px; }

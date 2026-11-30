@@ -1,0 +1,25 @@
+$kind: http-request
+description: |-
+  Staff reply to a customer's support issue (and set its status)
+
+  **Access:** Staff sign-in (permission: `issues`)
+
+  **Code:** `backend/routes/adminOpsRoutes.js:446`
+url: "{{base_url}}/api/admin/issues/:id/reply"
+method: POST
+headers:
+  Content-Type: application/json
+pathVariables:
+  id: "{{issue_id}}"
+body:
+  type: json
+  content: |-
+    {
+      "message": "Example message",
+      "status": "resolved"
+    }
+auth:
+  type: bearer
+  credentials:
+    token: "{{admin_token}}"
+order: 23000

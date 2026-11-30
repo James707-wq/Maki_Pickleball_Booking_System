@@ -1,0 +1,18 @@
+$kind: http-request
+description: |-
+  Customers to link a walk-in booking to (search by name, email or mobile)
+
+  **Access:** Staff sign-in (permission: `bookings`)
+
+  **Code:** `backend/routes/adminRoutes.js:799`
+url: "{{base_url}}/api/admin/walk-in/customers"
+method: GET
+queryParams:
+  - key: q
+    value: ""
+    disabled: true
+auth:
+  type: bearer
+  credentials:
+    token: "{{admin_token}}"
+order: 22000

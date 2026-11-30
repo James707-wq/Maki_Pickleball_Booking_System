@@ -1,0 +1,14 @@
+$kind: http-request
+description: |-
+  Payment totals: paid, pending and refunded
+
+  **Access:** Staff sign-in (permission: `payments`)
+  **Feature:** AF-120
+  **Code:** `backend/routes/adminRoutes.js:1065`
+url: "{{base_url}}/api/admin/payments/summary"
+method: GET
+auth:
+  type: bearer
+  credentials:
+    token: "{{admin_token}}"
+order: 28000

@@ -1,0 +1,16 @@
+$kind: http-request
+description: |-
+  Marks one notification as read
+
+  **Access:** Customer sign-in
+
+  **Code:** `backend/routes/engageRoutes.js:60`
+url: "{{base_url}}/api/notifications/:id/read"
+method: PATCH
+pathVariables:
+  id: "{{notification_id}}"
+auth:
+  type: bearer
+  credentials:
+    token: "{{customer_token}}"
+order: 4000

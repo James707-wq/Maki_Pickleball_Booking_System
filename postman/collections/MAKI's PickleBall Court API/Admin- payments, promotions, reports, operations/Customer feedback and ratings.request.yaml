@@ -1,0 +1,21 @@
+$kind: http-request
+description: |-
+  Customer feedback and ratings
+
+  **Access:** Staff sign-in (permission: `feedback or feedback.view`)
+  **Feature:** AF-128
+  **Code:** `backend/routes/adminOpsRoutes.js:398`
+url: "{{base_url}}/api/admin/feedback"
+method: GET
+queryParams:
+  - key: status
+    value: reviewed
+    disabled: true
+  - key: rating
+    value: "5"
+    disabled: true
+auth:
+  type: bearer
+  credentials:
+    token: "{{admin_token}}"
+order: 20000
